@@ -156,10 +156,12 @@ def test_skill_sync_deploy_files_are_code():
               "starter/pyproject.toml", "Makefile"]:
         assert skill_sync_gate([f])["status"] == "blocked", f
     for f in ["starter/deploy/README.md",
-              "starter/eval/pilot-results.json",
-              "examples/x/pyproject.toml",
-              "examples/x/deploy/Dockerfile"]:
+              "starter/eval/pilot-results.json"]:
         assert skill_sync_gate([f])["status"] == "no_code", f
+    # docs/81: example deploy files are code too (no carve-out)
+    for f in ["examples/x/pyproject.toml",
+              "examples/x/deploy/Dockerfile"]:
+        assert skill_sync_gate([f])["status"] == "blocked", f
     assert skill_sync_gate(
         ["starter/deploy/chief.timer", "skills/y/SKILL.md"]
     )["status"] == "synced"
@@ -286,3 +288,26 @@ def test_skill_sync_exact_paths():
 class T11(unittest.TestCase):
     test_skill_sync_exact_paths = staticmethod(
         test_skill_sync_exact_paths)
+
+
+def test_skill_sync_no_examples_tests_carveout():
+    # docs/81: examples/tests blanket exclusion removed. Example
+    # lab code and test code are code; a test-only weakening must
+    # sync or waive visibly. Non-code under those trees (README,
+    # fixtures, nested workflows GitHub never runs) stays no_code.
+    for f in ["examples/lab/agent.py", "examples/lab/web/app.js",
+              "examples/lab/run.sh", "modules/tests/test_x.py",
+              "starter/tests/test_x.py", "tests/test_x.py"]:
+        assert skill_sync_gate([f])["status"] == "blocked", f
+    for f in ["examples/lab/README.md",
+              "examples/lab/tests/fixtures/good.html",
+              "examples/x/.github/workflows/t.yml",
+              "examples/x/starter/config/schedule.json"]:
+        assert skill_sync_gate([f])["status"] == "no_code", f
+    w = skill_sync_gate(["modules/tests/test_x.py"],
+        "fix\n\nSkill-sync: none - test-only flaky fix, no behavior")
+    assert w["status"] == "waived"
+
+class T12(unittest.TestCase):
+    test_skill_sync_no_examples_tests_carveout = staticmethod(
+        test_skill_sync_no_examples_tests_carveout)

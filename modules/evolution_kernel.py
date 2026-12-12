@@ -231,8 +231,14 @@ def _is_code_file(f):
     """Behavior-changing files, not only .py: the gate's own CI
     workflow and commit-msg hook are enforcement code; weakening
     them without sync/waiver was a silent bypass (docs/73)."""
-    if f.startswith("examples/") or "/tests/" in f:
-        return False
+    # No examples/tests carve-out (docs/81, resolving the
+    # docs/80 undecided): example labs are shipped runnable
+    # code (139 code files, 7 labs, 5 run in CI) and tests are
+    # the proof surface; weakening either without sync/waiver
+    # was a silent bypass. The carve-out was a constructed
+    # premise, not the owner rule. Extension/path rules below
+    # still apply everywhere, so example READMEs, test fixtures
+    # and nested .github workflows stay no_code.
     lf = f.lower()
     if lf.endswith((".py", ".pyw", ".js", ".sh")):
         return True

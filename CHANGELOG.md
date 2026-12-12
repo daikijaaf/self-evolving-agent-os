@@ -1,3 +1,11 @@
+## 1.84.0
+- Skill-sync no carve-out (docs/81): the examples/tests blanket
+  exclusion is deleted; example-lab code and test code are code
+  and must sync skills or carry a visible waiver, while example
+  READMEs, fixtures and nested workflows stay no_code. Backtest
+  all 115 commits: 1 reclassified (initial publish), blocked
+  unchanged, waiver creep 0%. Proof 31 held.
+
 ## 1.83.0
 - Skill-sync exact paths (docs/80): -z name-status plus
   core.quotepath=false; code with a non-ASCII filename no

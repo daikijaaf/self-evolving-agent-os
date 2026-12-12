@@ -320,3 +320,14 @@ carry real skill paths. The old tab parser is deleted, not kept
 as a second definition. Backtest: 114 commits, zero quoted or
 non-ASCII paths, zero reclassified, waiver creep 0%; >=90% not
 claimed until measured.
+
+## Skill-sync no carve-out (v1.84, docs/81)
+The examples/tests blanket exclusion in the code predicate is
+deleted: example-lab code (139 code files, 7 labs, 5 in CI)
+and test code (93 test files, the proof surface) are code, so
+changing example behavior or weakening a test must sync skills
+or carry a visible waiver. Extension/path rules still apply
+everywhere, so example READMEs, fixtures and nested workflows
+stay no_code. Backtest: 115 commits, 1 reclassified (initial
+publish no_code -> synced), blocked unchanged, waiver creep
+0%; >=90% not claimed until measured.
