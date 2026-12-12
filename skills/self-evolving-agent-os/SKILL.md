@@ -311,3 +311,12 @@ of the full -M diff (a move into skills/ no longer diffs as a
 full addition and syncs), merges diff against first parent,
 root uses --root. Backtest: 113 commits, zero reclassified,
 waiver creep 0%; >=90% not claimed until measured.
+
+## Skill-sync exact paths (v1.83, docs/80)
+Gate enumeration uses exact paths: -z name-status (git C-quotes
+non-ASCII paths otherwise, and code with a Japanese filename
+staged as no_code) plus core.quotepath=false so diff headers
+carry real skill paths. The old tab parser is deleted, not kept
+as a second definition. Backtest: 114 commits, zero quoted or
+non-ASCII paths, zero reclassified, waiver creep 0%; >=90% not
+claimed until measured.

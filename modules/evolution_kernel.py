@@ -188,16 +188,21 @@ def is_skill_file(f):
     the owner rule as written (any file under skills/)."""
     return f.startswith("skills/") or f == "SKILL.md" \
         or f.endswith("/SKILL.md")
-def parse_name_status(text):
-    """Changed paths from `git diff --name-status -M` output
-    (docs/79). Rename/copy rows carry both paths: --name-only
-    shows only the new name, so renaming modules/x.py to
-    modules/x.txt staged as no_code and passed the gate."""
-    files = []
-    for line in (text or "").splitlines():
-        parts = line.split("\t")
-        if len(parts) > 1:
-            files.extend(p for p in parts[1:] if p)
+def parse_name_status_z(text):
+    """Changed paths from `git diff --name-status -M -z` output
+    (docs/79, docs/80). Rename/copy rows carry both paths:
+    --name-only shows only the new name, so renaming
+    modules/x.py to modules/x.txt staged as no_code. The -z
+    form is exact: without it git C-quotes non-ASCII paths
+    ("modules/\\346\\227\\245....py"), the trailing quote defeats
+    the extension check, and code with a Japanese filename
+    staged as no_code (measured in a scratch repo, docs/80)."""
+    toks = [t for t in (text or "").split("\0") if t]
+    files, i = [], 0
+    while i < len(toks):
+        status, i = toks[i], i + 1
+        n = 2 if status[:1] in ("R", "C") else 1
+        files.extend(toks[i:i+n]); i += n
     return files
 def skill_diff_sections(full_diff):
     """Skill-file sections of a full `git diff -M` (docs/79).

@@ -1,3 +1,11 @@
+## 1.83.0
+- Skill-sync exact paths (docs/80): -z name-status plus
+  core.quotepath=false; code with a non-ASCII filename no
+  longer stages as no_code through git C-quoting, and skill
+  diff sections match real non-ASCII paths. Backtest all 114
+  commits: zero quoted/non-ASCII paths, zero reclassified,
+  waiver creep 0%. Proof 31 held.
+
 ## 1.82.0
 - Skill-sync rename-aware enumeration (docs/79): staged and
   measure modes use --name-status -M with both rename paths and

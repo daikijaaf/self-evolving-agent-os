@@ -234,8 +234,8 @@ def test_skill_sync_rename_aware_enumeration():
     # to .txt staged as no_code; a skill-only pathspec diff broke
     # rename pairing, so a move into skills/ looked like a full
     # addition and synced. Both paths + full-diff sections now.
-    files = parse_name_status(
-        "R100\tmodules/x.py\tmodules/x.txt\nM\tdocs/79.md\n")
+    files = parse_name_status_z(
+        "R100\0modules/x.py\0modules/x.txt\0M\0docs/79.md\0")
     assert files == ["modules/x.py", "modules/x.txt", "docs/79.md"]
     assert skill_sync_gate(files)["status"] == "blocked"
     move = ("diff --git a/docs/notes.md b/skills/notes.md\n"
@@ -261,3 +261,28 @@ def test_skill_sync_rename_aware_enumeration():
 class T10(unittest.TestCase):
     test_skill_sync_rename_aware_enumeration = staticmethod(
         test_skill_sync_rename_aware_enumeration)
+
+
+def test_skill_sync_exact_paths():
+    # docs/80: without -z, git C-quotes non-ASCII paths and the
+    # trailing quote defeats the extension check, so code with a
+    # Japanese filename staged as no_code. -z paths are exact,
+    # including quotes and spaces in names.
+    files = parse_name_status_z(
+        "A\0modules/\u65e5\u672c\u8a9e.py\0"
+        "A\0modules/quo\"te.py\0M\0docs/80.md\0")
+    assert files[0].endswith(".py") and files[1].endswith(".py")
+    assert skill_sync_gate(files)["status"] == "blocked"
+    # quotepath=false diff header: Japanese skill path matches.
+    edit = ("diff --git a/skills/\u65e5\u672c.md "
+            "b/skills/\u65e5\u672c.md\n"
+            "--- a/skills/\u65e5\u672c.md\n"
+            "+++ b/skills/\u65e5\u672c.md\n"
+            "@@ -1 +1,2 @@\n old\n+new guidance line\n")
+    assert skill_sync_gate(
+        ["modules/x.py", "skills/\u65e5\u672c.md"],
+        skill_diff=skill_diff_sections(edit))["status"] == "synced"
+
+class T11(unittest.TestCase):
+    test_skill_sync_exact_paths = staticmethod(
+        test_skill_sync_exact_paths)

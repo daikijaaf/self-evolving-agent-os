@@ -5,7 +5,8 @@
   --last N                    measure last N commits (report only)
   --last N --enforce          also exit 1 if newest code commit blocked
 
-File enumeration is rename-aware in both modes (docs/79):
+File enumeration is rename-aware and exact-path in both
+modes (docs/79, docs/80): -z name-status, quotepath=false,
 --name-status -M expanded to both paths, and the skill diff is
 selected from the full -M diff, never a skill-only pathspec
 (which breaks rename pairing and makes a move look like an
@@ -14,11 +15,14 @@ root commit uses --root; plain diff-tree shows neither.
 """
 import argparse, subprocess, sys
 sys.path.insert(0, "modules")
-from evolution_kernel import (parse_name_status, skill_diff_sections,
+from evolution_kernel import (parse_name_status_z, skill_diff_sections,
                               skill_sync_gate, skill_sync_rate)
 
 def git(*a):
-    return subprocess.check_output(["git",*a], text=True)
+    # quotepath=false: diff headers must carry real non-ASCII
+    # paths or skill_diff_sections cannot match them (docs/80).
+    return subprocess.check_output(
+        ["git","-c","core.quotepath=false",*a], text=True)
 
 def verdict(files, msg, full_diff):
     return skill_sync_gate(files, msg,
@@ -32,13 +36,13 @@ def measure(n):
         h, msg = row.strip().split("\x00", 1)
         parents = git("rev-list", "--parents", "-n", "1", h).split()[1:]
         if len(parents) > 1:
-            files = parse_name_status(git(
-                "diff", "--name-status", "-M", parents[0], h))
+            files = parse_name_status_z(git(
+                "diff", "--name-status", "-M", "-z", parents[0], h))
             diff = git("diff", "-M", parents[0], h)
         else:
-            files = parse_name_status(git(
+            files = parse_name_status_z(git(
                 "diff-tree", "--root", "--no-commit-id",
-                "--name-status", "-M", "-r", h))
+                "--name-status", "-M", "-z", "-r", h))
             diff = git("diff-tree", "--root", "--no-commit-id",
                        "-p", "-M", "-r", h)
         r = verdict(files, msg, diff)
@@ -54,8 +58,8 @@ def main():
     p.add_argument("--enforce", action="store_true")
     a = p.parse_args()
     if a.staged:
-        files = parse_name_status(git(
-            "diff", "--cached", "--name-status", "-M"))
+        files = parse_name_status_z(git(
+            "diff", "--cached", "--name-status", "-M", "-z"))
         msg = open(a.message_file).read() if a.message_file else ""
         diff = git("diff", "--cached", "-M")
         r = verdict(files, msg, diff)
