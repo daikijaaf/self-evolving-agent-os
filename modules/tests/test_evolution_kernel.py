@@ -121,3 +121,25 @@ def test_skill_sync_gate_bypasses_closed():
 class T4(unittest.TestCase):
     test_skill_sync_gate_bypasses_closed = staticmethod(
         test_skill_sync_gate_bypasses_closed)
+
+def test_skill_sync_requires_net_new_content():
+    # docs/74: a whitespace/move/deletion-only skill touch is not sync;
+    # a 2-line paragraph addition is (line thresholds false-block it).
+    files = ["modules/x.py", "skills/y/SKILL.md"]
+    for diff in ["-foo\n+foo   \n", "+\n+\n", "-  foo bar\n+foo bar\n",
+                 "-para one\n+para one\n", "-wrong guidance line\n"]:
+        assert skill_sync_gate(files, "fix", skill_diff=diff)["status"] \
+            == "blocked", diff
+    for diff in ["+\n+New rule: net-new content counts.\n",
+                 "-old rule text\n+new rule text\n"]:
+        assert skill_sync_gate(files, "fix", skill_diff=diff)["status"] \
+            == "synced", diff
+    # waiver still accounts a deletion-only correction, visibly
+    w = skill_sync_gate(files,
+        "fix\n\nSkill-sync: none - deletion-only skill correction",
+        skill_diff="-wrong guidance line\n")
+    assert w["status"] == "waived"
+
+class T5(unittest.TestCase):
+    test_skill_sync_requires_net_new_content = staticmethod(
+        test_skill_sync_requires_net_new_content)

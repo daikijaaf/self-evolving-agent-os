@@ -190,13 +190,34 @@ def _is_code_file(f):
         return True
     return (f.startswith(".github/workflows/")
             and lf.endswith((".yml", ".yaml")))
-def skill_sync_gate(changed_files, message=""):
+def _skill_diff_substantive(diff):
+    """Sync means net-new skill content, not a touch (docs/74).
+    Whitespace-only, reindent, blank-line, move-only and
+    deletion-only skill diffs add no stripped line beyond what was
+    removed, so they do not count. A line-count threshold was
+    rejected: real synced commits add a whole paragraph in 2 diff
+    lines. Deletion-only correction is legitimate but must use the
+    waiver, so the exception stays visible."""
+    from collections import Counter
+    added, removed = Counter(), Counter()
+    for line in (diff or "").splitlines():
+        if line.startswith(("+++", "---")):
+            continue
+        if line.startswith("+"):
+            added[line[1:].strip()] += 1
+        elif line.startswith("-"):
+            removed[line[1:].strip()] += 1
+    return any(text and added[text] > removed[text] for text in added)
+def skill_sync_gate(changed_files, message="", skill_diff=None):
     code = [f for f in changed_files if _is_code_file(f)]
     skills = [f for f in changed_files
               if f.startswith("skills/") or f.endswith("SKILL.md")]
     if not code:
         return {"pass":True,"status":"no_code","code_files":0}
-    if skills:
+    # skill_diff=None keeps the filename-only verdict for callers
+    # without diff access; the CLI always passes the real diff.
+    if skills and (skill_diff is None
+                   or _skill_diff_substantive(skill_diff)):
         return {"pass":True,"status":"synced","code_files":len(code),
                 "skill_files":len(skills)}
     m = _WAIVER.search(message or "")

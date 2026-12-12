@@ -12,6 +12,10 @@ from evolution_kernel import skill_sync_gate, skill_sync_rate
 def git(*a):
     return subprocess.check_output(["git",*a], text=True)
 
+def skill_files(files):
+    return [f for f in files
+            if f.startswith("skills/") or f.endswith("SKILL.md")]
+
 def measure(n):
     rows = git("log", f"-{n}", "--format=%H%x00%B%x1e").split("\x1e")
     out = []
@@ -19,7 +23,10 @@ def measure(n):
         if "\x00" not in row: continue
         h, msg = row.strip().split("\x00", 1)
         files = git("diff-tree","--no-commit-id","--name-only","-r",h).splitlines()
-        r = skill_sync_gate(files, msg)
+        sf = skill_files(files)
+        diff = (git("diff-tree","--no-commit-id","-p","-r",h,"--",*sf)
+                if sf else "")
+        r = skill_sync_gate(files, msg, skill_diff=diff)
         if r["status"] != "no_code":
             out.append((h[:7], msg.splitlines()[0][:60], r))
     return out
@@ -34,7 +41,9 @@ def main():
     if a.staged:
         files = git("diff","--cached","--name-only").splitlines()
         msg = open(a.message_file).read() if a.message_file else ""
-        r = skill_sync_gate(files, msg)
+        sf = skill_files(files)
+        diff = git("diff","--cached","--",*sf) if sf else ""
+        r = skill_sync_gate(files, msg, skill_diff=diff)
         print("skill-sync:", r)
         if not r["pass"]:
             print("Update skills/ (SKILL.md) in this commit, or add "

@@ -260,3 +260,12 @@ space-padded reasons do not waive. skill_sync_rate excludes
 no_code and prints waived_rate (creep target <=10%; measured 0%).
 Backtest: 107 commits, classifications unchanged, last-50
 accounted still 43.59%; do not claim >=90% until measured.
+
+## Skill-sync net-new content (v1.77, docs/74)
+A skills/ touch alone is not sync: the gate requires net-new
+stripped skill content in the diff. Whitespace-only, blank-line,
+reindent, move-only and deletion-only skill diffs block (or need
+the waiver, e.g. a deletion-only correction). No line-count
+threshold: a real paragraph addition can be 2 diff lines.
+Backtest: 108 commits, zero reclassified, last-50 accounted
+46.15% (18/39, waived 0%); >=90% not claimed until measured.

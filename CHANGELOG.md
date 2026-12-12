@@ -1,3 +1,14 @@
+## 1.77.0
+- Skill-sync net-new content (docs/74): a skills/ touch alone no
+  longer counts as synced when the diff is known; the gate requires
+  net-new stripped skill lines, so whitespace-only, blank-line,
+  reindent, move-only and deletion-only skill diffs block or need
+  the waiver. Line-count thresholds rejected (real paragraph
+  additions are 2 diff lines). CLI passes staged/per-commit skill
+  diffs. Backtest all 108 commits: classifications unchanged
+  (24 synced / 56 blocked / 28 no_code / 0 waived), last-50
+  accounted 46.15% (18/39), waiver creep 0%. Proof 31 held.
+
 ## 1.76.0
 - Skill-sync gate bypasses closed (docs/73): enforcement files
   (.githooks/*, .github/workflows/*.yml|yaml) and .pyw/.js/.sh
