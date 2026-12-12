@@ -205,8 +205,16 @@ def _is_code_file(f):
         return True
     if lf.endswith((".service", ".timer", ".plist")):
         return True
-    return (f.startswith("starter/deploy/")
-            and not lf.endswith(".md"))
+    if f.startswith("starter/deploy/") and not lf.endswith(".md"):
+        return True
+    # Runtime config is behavior, not data (docs/76, resolving the
+    # docs/75 undecided): starter/config/schedule.json cadence and
+    # action fields are consumed by run-due/scheduler, and
+    # dependabot config drives automation. Path-scoped only:
+    # eval/demo/result JSON and templates stay data.
+    if f.startswith("starter/config/") and not lf.endswith(".md"):
+        return True
+    return f in (".github/dependabot.yml", ".github/dependabot.yaml")
 def _skill_diff_substantive(diff):
     """Sync means net-new skill content, not a touch (docs/74).
     Whitespace-only, reindent, blank-line, move-only and

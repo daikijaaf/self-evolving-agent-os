@@ -279,3 +279,12 @@ when. Deploy README and eval/result JSON stay docs/data;
 runtime JSON config is undecided, not yet gated. Backtest: 109
 commits, zero reclassified, last-50 accounted 48.72% (19/39,
 waived 0%); >=90% not claimed until measured.
+
+## Skill-sync runtime config (v1.79, docs/76)
+Runtime config is code for the skill-sync gate: non-Markdown
+starter/config/* (schedule cadence/action consumed by the
+scheduler) and .github/dependabot.yml|yaml need skill sync or
+the waiver, resolving the docs/75 undecided. Eval/demo/result
+JSON and templates stay data; training config stays undecided.
+Backtest: 110 commits, zero reclassified, last-50 accounted
+51.28% (20/39, waived 0%); >=90% not claimed until measured.

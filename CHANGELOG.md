@@ -1,3 +1,13 @@
+## 1.79.0
+- Skill-sync runtime config (docs/76): non-Markdown
+  starter/config/* and .github/dependabot.yml|yaml count as
+  code, resolving the docs/75 undecided; a schedule.json-only
+  cadence change can no longer pass as no_code. Eval/demo JSON
+  and templates stay data. Backtest all 110 commits:
+  classifications unchanged (26 synced / 56 blocked /
+  28 no_code / 0 waived), last-50 accounted 51.28% (20/39),
+  waiver creep 0%. Proof 31 held.
+
 ## 1.78.0
 - Skill-sync deploy files (docs/75): deploy/build files
   (Dockerfile, Makefile, pyproject.toml, crontab, compose,

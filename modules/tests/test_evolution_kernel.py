@@ -167,3 +167,23 @@ def test_skill_sync_deploy_files_are_code():
 class T6(unittest.TestCase):
     test_skill_sync_deploy_files_are_code = staticmethod(
         test_skill_sync_deploy_files_are_code)
+
+def test_skill_sync_runtime_config_is_code():
+    # docs/76: runtime config decides cadence/action; eval/demo
+    # JSON and templates stay data. Resolves docs/75 undecided.
+    for f in ["starter/config/schedule.json",
+              ".github/dependabot.yml", ".github/dependabot.yaml"]:
+        assert skill_sync_gate([f])["status"] == "blocked", f
+    for f in ["starter/eval/pilot-results.json",
+              "starter/demo/chat.json",
+              "templates/role-manifest.yaml",
+              "starter/config/README.md",
+              "examples/x/starter/config/schedule.json"]:
+        assert skill_sync_gate([f])["status"] == "no_code", f
+    assert skill_sync_gate(
+        ["starter/config/schedule.json", "skills/y/SKILL.md"]
+    )["status"] == "synced"
+
+class T7(unittest.TestCase):
+    test_skill_sync_runtime_config_is_code = staticmethod(
+        test_skill_sync_runtime_config_is_code)
