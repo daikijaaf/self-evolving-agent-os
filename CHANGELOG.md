@@ -1,3 +1,10 @@
+## 1.85.0
+- Skill-sync eval inputs (docs/82): starter/eval JSON/JSONL
+  except *-results.json is code; eval set/holdout/manifest
+  files define proof and must sync skills or carry a visible
+  waiver, while results stay no_code. Backtest all 116
+  commits: zero reclassified, waiver creep 0%. Proof 31 held.
+
 ## 1.84.0
 - Skill-sync no carve-out (docs/81): the examples/tests blanket
   exclusion is deleted; example-lab code and test code are code

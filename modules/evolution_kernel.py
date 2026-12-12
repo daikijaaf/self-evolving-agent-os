@@ -270,6 +270,17 @@ def _is_code_file(f):
     # eval/demo/result JSON and templates stay data.
     if f.startswith("starter/config/") and not lf.endswith(".md"):
         return True
+    # Eval inputs define proof (docs/82, resolving the docs/81
+    # undecided): starter/eval set/holdout/manifest files are
+    # consumed by eval code, and deleting hard heldout cases
+    # raises scores silently, the same hole as weakening a test.
+    # *-results.json are outputs, not inputs: gating routine
+    # regeneration would manufacture waiver creep (2 results-only
+    # commits in history); result tampering stays undecided.
+    if f.startswith("starter/eval/") \
+            and lf.endswith((".json", ".jsonl")) \
+            and not lf.endswith("-results.json"):
+        return True
     return f in (".github/dependabot.yml", ".github/dependabot.yaml")
 def _skill_diff_substantive(diff):
     """Sync means net-new skill content, not a touch (docs/74).

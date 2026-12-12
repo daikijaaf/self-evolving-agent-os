@@ -331,3 +331,13 @@ everywhere, so example READMEs, fixtures and nested workflows
 stay no_code. Backtest: 115 commits, 1 reclassified (initial
 publish no_code -> synced), blocked unchanged, waiver creep
 0%; >=90% not claimed until measured.
+
+## Skill-sync eval inputs (v1.85, docs/82)
+Eval inputs are code: `starter/eval/` JSON/JSONL except
+`*-results.json` (set/holdout/manifest files define proof;
+deleting hard heldout cases must sync skills or carry a
+visible waiver). Results stay no_code so routine regeneration
+does not manufacture waiver creep; result tampering and
+example-lab gold/question files stay undecided. Backtest: 116
+commits, zero reclassified, waiver creep 0%; >=90% not
+claimed until measured.
