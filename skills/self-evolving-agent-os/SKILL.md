@@ -269,3 +269,13 @@ the waiver, e.g. a deletion-only correction). No line-count
 threshold: a real paragraph addition can be 2 diff lines.
 Backtest: 108 commits, zero reclassified, last-50 accounted
 46.15% (18/39, waived 0%); >=90% not claimed until measured.
+
+## Skill-sync deploy files (v1.78, docs/75)
+Deploy/build files are code for the skill-sync gate: Dockerfile,
+Makefile, pyproject.toml, crontab, docker-compose/compose,
+*.service/*.timer/*.plist and non-Markdown starter/deploy/* need
+skill sync or the waiver, because they decide what runs and
+when. Deploy README and eval/result JSON stay docs/data;
+runtime JSON config is undecided, not yet gated. Backtest: 109
+commits, zero reclassified, last-50 accounted 48.72% (19/39,
+waived 0%); >=90% not claimed until measured.

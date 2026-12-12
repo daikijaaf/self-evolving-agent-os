@@ -143,3 +143,27 @@ def test_skill_sync_requires_net_new_content():
 class T5(unittest.TestCase):
     test_skill_sync_requires_net_new_content = staticmethod(
         test_skill_sync_requires_net_new_content)
+
+def test_skill_sync_deploy_files_are_code():
+    # docs/75: deploy/build files decide what runs and when; a
+    # timer/compose/Dockerfile/pyproject-only commit is code, while
+    # deploy README and result JSON stay docs/data.
+    for f in ["starter/deploy/chief.timer",
+              "starter/deploy/docker-compose.yml",
+              "starter/deploy/Dockerfile",
+              "starter/deploy/crontab.example",
+              "starter/deploy/com.example.chief.plist",
+              "starter/pyproject.toml", "Makefile"]:
+        assert skill_sync_gate([f])["status"] == "blocked", f
+    for f in ["starter/deploy/README.md",
+              "starter/eval/pilot-results.json",
+              "examples/x/pyproject.toml",
+              "examples/x/deploy/Dockerfile"]:
+        assert skill_sync_gate([f])["status"] == "no_code", f
+    assert skill_sync_gate(
+        ["starter/deploy/chief.timer", "skills/y/SKILL.md"]
+    )["status"] == "synced"
+
+class T6(unittest.TestCase):
+    test_skill_sync_deploy_files_are_code = staticmethod(
+        test_skill_sync_deploy_files_are_code)

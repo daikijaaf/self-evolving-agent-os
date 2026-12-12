@@ -1,3 +1,14 @@
+## 1.78.0
+- Skill-sync deploy files (docs/75): deploy/build files
+  (Dockerfile, Makefile, pyproject.toml, crontab, compose,
+  *.service/*.timer/*.plist, non-Markdown starter/deploy/*) count
+  as code, so a timer/compose-only commit can no longer pass as
+  no_code without skill sync or waiver. Deploy README and
+  result JSON stay docs/data; runtime JSON config undecided.
+  Backtest all 109 commits: classifications unchanged
+  (25 synced / 56 blocked / 28 no_code / 0 waived), last-50
+  accounted 48.72% (19/39), waiver creep 0%. Proof 31 held.
+
 ## 1.77.0
 - Skill-sync net-new content (docs/74): a skills/ touch alone no
   longer counts as synced when the diff is known; the gate requires

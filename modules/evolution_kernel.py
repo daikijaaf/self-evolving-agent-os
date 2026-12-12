@@ -188,8 +188,25 @@ def _is_code_file(f):
         return True
     if f.startswith(".githooks/"):
         return True
-    return (f.startswith(".github/workflows/")
-            and lf.endswith((".yml", ".yaml")))
+    if f.startswith(".github/workflows/") \
+            and lf.endswith((".yml", ".yaml")):
+        return True
+    # Deploy/build files decide what runs, when, and with what
+    # dependencies (docs/75): a timer, compose file, Dockerfile or
+    # pyproject change is behavior change, not documentation.
+    # Path/name-scoped, not extension-wide: eval/result JSON and
+    # templates stay data, and deploy README stays docs.
+    base = lf.rsplit("/", 1)[-1]
+    if base in ("dockerfile", "makefile", "pyproject.toml",
+                "crontab", "crontab.example",
+                "docker-compose.yml", "docker-compose.yaml",
+                "compose.yml", "compose.yaml") \
+            or base.startswith("dockerfile."):
+        return True
+    if lf.endswith((".service", ".timer", ".plist")):
+        return True
+    return (f.startswith("starter/deploy/")
+            and not lf.endswith(".md"))
 def _skill_diff_substantive(diff):
     """Sync means net-new skill content, not a touch (docs/74).
     Whitespace-only, reindent, blank-line, move-only and
