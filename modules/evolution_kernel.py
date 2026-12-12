@@ -163,3 +163,41 @@ def correction_item(report, owner_approved=False):
     fix proposal; it applies only after owner approval."""
     return {"report":report, "status":"approved" if owner_approved else "pending_owner",
             "auto_apply":False}
+
+# --- Skill-sync gate (docs/71): closes 44.7% -> >=90% accounted.
+# Strict: docs/ sync does NOT count (docs were 39/39 while skills
+# were 17/39). A code change must either touch skills/ (or a
+# SKILL.md) or carry an explicit waiver line in the commit message:
+#   Skill-sync: none - <reason, at least 10 chars>
+# Waived is accounted, not synced; both rates are reported so the
+# waiver cannot quietly become the norm (target: waived <=10%).
+import re as _re
+_WAIVER = _re.compile(r"skill-sync:\s*none\s*[-—:]\s*(.{10,})", _re.I)
+def skill_sync_gate(changed_files, message=""):
+    code = [f for f in changed_files
+            if f.endswith(".py") and "/tests/" not in f
+            and not f.startswith("examples/")]
+    skills = [f for f in changed_files
+              if f.startswith("skills/") or f.endswith("SKILL.md")]
+    if not code:
+        return {"pass":True,"status":"no_code","code_files":0}
+    if skills:
+        return {"pass":True,"status":"synced","code_files":len(code),
+                "skill_files":len(skills)}
+    m = _WAIVER.search(message or "")
+    if m:
+        return {"pass":True,"status":"waived","code_files":len(code),
+                "reason":m.group(1).strip()}
+    return {"pass":False,"status":"blocked","code_files":len(code),
+            "reason":"code changed, no skill sync and no "
+                     "'Skill-sync: none - <reason>' waiver"}
+def skill_sync_rate(records):
+    """records: gate results for code commits. Returns synced,
+    waived, blocked counts and synced/accounted rates."""
+    n = len(records)
+    s = sum(r["status"]=="synced" for r in records)
+    w = sum(r["status"]=="waived" for r in records)
+    return {"code_commits":n,"synced":s,"waived":w,
+            "blocked":n-s-w,
+            "sync_rate":round(s/n,4) if n else None,
+            "accounted_rate":round((s+w)/n,4) if n else None}

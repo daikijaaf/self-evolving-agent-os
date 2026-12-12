@@ -216,3 +216,28 @@ real_chat_precision/link_hit_rate/happiness/calibration.
 Measured: 237+231 proxy labels, disagreement10 prelabel7/
 alternative2/neither1, machine non-null 3/237 and 0/231,
 recall vs proxy 0.000 both. Proof31 held.
+
+## v1.59-v1.73 backfill (skill-sync gate, docs/71)
+Extraction coverage measured (abstention explicit); invariant
+freshness/stale-job structural attribution; duplicate-label
+adjacent-only semantics; human gold 60 frozen (proxy agreement
+43.3%, extractor recall 0/48, proxy never tuning/proof); KPI
+baselines + ablation + recovery (unknown = unmeasured, not 0);
+intervention classification (necessary/unnecessary/not-done),
+autonomy 4-split, evolution classification Update/Improvement/
+Evolution/Self-Evolution (releases so far: Update); E01 extractor
+and E02 safety candidates failed pre-registered criteria and were
+rolled back (safety new blind 27/80); completeness 0/82 complete,
+false-overdue aging, prediction coverage floor, one OPEN_STATUSES
+definition, orphan-event explicit-reference parse; answer gate
+(red flags -> clarify -> existing artifact -> provenance+owner ->
+stale-doc cap -> independent critic). Degrees held soul81
+vessel90 proof31 throughout; no Evolution claim.
+
+## Skill-sync rule (v1.74, docs/71)
+Every code commit must touch skills/ (SKILL.md) or carry a waiver
+line `Skill-sync: none - <reason >=10 chars>` in the commit
+message. docs/ sync does not count. Gate:
+scripts/skill_sync_gate.py (--staged hook mode, --last N measure),
+.githooks/commit-msg, CI enforces newest code commit. Report
+synced and waived separately; waived target <=10%.

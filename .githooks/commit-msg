@@ -1,0 +1,4 @@
+#!/bin/sh
+# Skill-sync gate (docs/71): code commits must sync skills/ or
+# carry "Skill-sync: none - <reason>" in the message.
+exec python3 scripts/skill_sync_gate.py --staged --message-file "$1"

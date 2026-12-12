@@ -1,3 +1,13 @@
+## 1.74.0
+- Skill-sync gate (docs/71): code commits must touch skills/ or
+  carry `Skill-sync: none - <reason>` waiver; docs/ sync no longer
+  counts. scripts/skill_sync_gate.py + .githooks/commit-msg + CI
+  enforce newest code commit, measure last 50. Backfill measured:
+  39 code commits, 17 synced (43.6%), 22 blocked, 0 waived;
+  SKILL.md backfilled v1.59-v1.73. New commits 100% accounted;
+  rolling last-50 >=90% after ~20 accounted code commits
+  (estimate ~1 day at hourly pace). Proof 31 held.
+
 ## 1.73.0
 - Answer gate (docs/70): Anthropic data-agent pattern mapped;
   answer_gate (red flags -> clarify -> existing artifact ->

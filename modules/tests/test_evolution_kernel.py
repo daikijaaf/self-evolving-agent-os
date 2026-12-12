@@ -81,3 +81,18 @@ def test_stale_cap_and_sync_and_correction():
 class T2(unittest.TestCase):
     test_answer_gate_order=staticmethod(test_answer_gate_order)
     test_stale_cap_and_sync_and_correction=staticmethod(test_stale_cap_and_sync_and_correction)
+
+def test_skill_sync_gate_strict():
+    # docs/ sync no longer counts: that was the 44.7% hole
+    assert skill_sync_gate(["modules/x.py","docs/71.md"])["status"]=="blocked"
+    assert not skill_sync_gate(["modules/x.py"])["pass"]
+    assert skill_sync_gate(["modules/x.py","skills/y/SKILL.md"])["status"]=="synced"
+    w=skill_sync_gate(["modules/x.py"],"fix\n\nSkill-sync: none - internal rename, no behavior change")
+    assert w["pass"] and w["status"]=="waived"
+    assert not skill_sync_gate(["modules/x.py"],"Skill-sync: none - x")["pass"]
+    assert skill_sync_gate(["docs/71.md"])["status"]=="no_code"
+    r=skill_sync_rate([{"status":"synced"}]*17+[{"status":"blocked"}]*22)
+    assert r["sync_rate"]==round(17/39,4) and r["accounted_rate"]==r["sync_rate"]
+
+class T3(unittest.TestCase):
+    test_skill_sync_gate_strict=staticmethod(test_skill_sync_gate_strict)
