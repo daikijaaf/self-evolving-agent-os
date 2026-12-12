@@ -52,3 +52,32 @@ class T(unittest.TestCase):
     test_ja_and_prediction_and_judge=staticmethod(test_ja_and_prediction_and_judge)
 
 if __name__=='__main__': unittest.main()
+
+def test_answer_gate_order():
+    assert answer_gate(red_flags=["pii"])["route"]=="stop_owner"
+    r=answer_gate(clarify={"period":"2026-11"})
+    assert r["route"]=="clarify" and r["missing"]==["segment","why"]
+    ok={"period":"2026-11","segment":"all","why":"review"}
+    assert answer_gate(clarify=ok,existing_artifact="dash/1")["route"]=="existing_artifact"
+    assert answer_gate(clarify=ok)["route"]=="blocked"
+    r=answer_gate(clarify=ok,sources=["docs_decisions","semantic_layer"],
+                  provenance={"source":"semantic_layer","owner":"team-a"},
+                  skill_age_days=30,author_family="Muse",critic_family="qwen")
+    assert r["route"]=="answer" and r["ranked_sources"][0]=="semantic_layer"
+    assert r["accuracy_cap"]==0.65 and r["critic_independent"]
+    r2=answer_gate(clarify=ok,provenance={"source":"s","owner":"o"},
+                   author_family="Muse",critic_family="Muse")
+    assert not r2["critic_independent"] and r2["accuracy_cap"] is None
+
+def test_stale_cap_and_sync_and_correction():
+    assert stale_doc_cap(0)==0.95 and stale_doc_cap(15)==0.80
+    assert stale_doc_cap(90)==0.65 and stale_doc_cap(None) is None
+    assert skill_sync_check(["modules/x.py"])["warn"]
+    assert not skill_sync_check(["modules/x.py","skills/y/SKILL.md"])["warn"]
+    assert not skill_sync_check(["docs/70.md"])["warn"]
+    c=correction_item("wrong number")
+    assert c["status"]=="pending_owner" and not c["auto_apply"]
+
+class T2(unittest.TestCase):
+    test_answer_gate_order=staticmethod(test_answer_gate_order)
+    test_stale_cap_and_sync_and_correction=staticmethod(test_stale_cap_and_sync_and_correction)

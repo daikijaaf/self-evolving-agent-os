@@ -1,3 +1,13 @@
+## 1.73.0
+- Answer gate (docs/70): Anthropic data-agent pattern mapped;
+  answer_gate (red flags -> clarify -> existing artifact ->
+  provenance source+owner -> ranked sources + stale-doc accuracy
+  cap 0.95->0.65 at 30d + critic independence), skill_sync_check,
+  correction_item in evolution_kernel, no new module. Measured:
+  last 50 commits, code commits 38, docs sync 38/38, skill sync
+  17/38 (44.7%, their ~90%). Their accuracy numbers not claimed;
+  ours unmeasured. 8 kernel tests pass. Proof 31 held.
+
 ## 1.72.0
 - Orphan events (docs/69): audit detail parse narrowed to explicit
   item references ("item #N", leading "kind N:" / "#N:"); bare

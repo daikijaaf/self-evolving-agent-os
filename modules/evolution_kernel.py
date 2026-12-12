@@ -107,3 +107,59 @@ def pick_judge(author_family, adapters):
     for a in adapters:
         if a.family and a.family != author_family: return a
     return None
+
+# --- Answer gate (Anthropic data-agent pattern, docs/70):
+# red flags -> clarify -> existing artifact first -> ranked sources
+# -> provenance+owner required -> independent critic. Their numbers
+# (95% automated, ~95% accurate with skills, <=21% without, stale
+# docs 95->65 in a month, critic +6% at +72% latency) are their
+# internal measurements, not ours; here they only set the shape of
+# the gate and a claim cap. Our field accuracy stays unmeasured.
+SOURCE_RANK = {"semantic_layer":1, "lineage":2, "past_queries":3,
+               "docs_decisions":4}
+def stale_doc_cap(age_days, base=0.95):
+    """Accuracy claim cap as skill/doc ages: 0.95 fresh -> 0.65 at
+    30 days (their stale-docs drop) and stays there; past 30 days
+    is unmeasured, so no further shape is claimed."""
+    if age_days is None: return None  # unknown age: no claim at all
+    if age_days <= 0: return base
+    drop = 0.30 * min(age_days, 30) / 30
+    return round(base - drop, 4)
+def answer_gate(red_flags=(), clarify=None, existing_artifact=None,
+                sources=(), provenance=None, skill_age_days=None,
+                author_family=None, critic_family=None):
+    if red_flags:
+        return {"route":"stop_owner","reason":list(red_flags)}
+    missing = [k for k in ("period","segment","why")
+               if not (clarify or {}).get(k)]
+    if missing:
+        return {"route":"clarify","missing":missing}
+    if existing_artifact:
+        return {"route":"existing_artifact","artifact":existing_artifact,
+                "reason":"dashboard first: do not recompute"}
+    ranked = sorted(sources, key=lambda s: SOURCE_RANK.get(s, 99))
+    prov = provenance or {}
+    if not prov.get("source") or not prov.get("owner"):
+        return {"route":"blocked","reason":"provenance source+owner required",
+                "ranked_sources":ranked}
+    critic_ok = bool(critic_family) and critic_family != author_family
+    return {"route":"answer","ranked_sources":ranked,
+            "provenance":prov, "accuracy_cap":stale_doc_cap(skill_age_days),
+            "critic_independent":critic_ok,
+            "critic_note":"critic only if independent; price latency"}
+def skill_sync_check(changed_files):
+    """PR hook analog: code changed without skill/doc change warns.
+    Anthropic: ~90% of data PRs update a skill. Ours is measured
+    per change set, never assumed."""
+    code = [f for f in changed_files
+            if f.endswith(".py") and "/tests/" not in f]
+    synced = [f for f in changed_files
+              if f.startswith(("skills/","docs/")) or f.endswith("SKILL.md")]
+    return {"code_files":len(code), "skill_doc_files":len(synced),
+            "warn": bool(code) and not synced,
+            "reason":"code changed, no skill/doc sync" if code and not synced else "ok"}
+def correction_item(report, owner_approved=False):
+    """Correction loop: a wrong-answer report becomes a one-line
+    fix proposal; it applies only after owner approval."""
+    return {"report":report, "status":"approved" if owner_approved else "pending_owner",
+            "auto_apply":False}
