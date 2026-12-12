@@ -47,6 +47,20 @@ Checks:
   Rates are None when there are no open items: unidentifiable is
   not zero. Counts only, never titles, so the block is safe to
   publish as an anonymized aggregate.
+- prediction coverage: open_without_fresh_prediction is a bare
+  count, but predict_all caps each triage run at prediction_cap
+  (default 20) items, so with R ok triage runs inside the fresh
+  window at most min(open, cap*R) open items can hold a fresh
+  prediction from triage. prediction_coverage reports with_fresh,
+  fresh_rate (None at open_total=0), triage_runs_in_window,
+  max_coverable, floor_without_fresh = open - max_coverable, and
+  excess_without_fresh = without - floor: 0 means coverage is at
+  the design ceiling and the bare count is structural, positive
+  means runs covered fewer distinct open items than they could
+  (overlap or short runs), negative means non-triage prediction
+  callers covered beyond the triage cap. Live 2026-12-12: open 82,
+  1 run in window, with_fresh 20, without 62 = floor, excess 0;
+  the bare 62 read as failure while being the ceiling.
 - predictions stale vs last triage: hourly-triage logs predictions
   in the same cycle it runs, so a newest prediction older than the
   last ok triage run (beyond a 60s tolerance) means the cycle
@@ -64,7 +78,7 @@ from .core import DEFAULT_SCHEDULE, OPEN_STATUSES, parse_dt, utcnow
 
 def check_invariants(register, now=None, schedule=None,
                      prediction_fresh_hours=2.0,
-                     false_overdue_window_days=7):
+                     false_overdue_window_days=7, prediction_cap=20):
     now = now or utcnow()
     schedule = schedule if schedule is not None else DEFAULT_SCHEDULE
     conn = register.conn
@@ -196,6 +210,36 @@ def check_invariants(register, now=None, schedule=None,
         "fully_specified": open_total - missing_any,
         "fully_specified_rate": rate(open_total - missing_any),
     }
+    triage_runs_in_window = conn.execute(
+        "SELECT COUNT(*) FROM job_runs WHERE job='hourly-triage' "
+        "AND status='ok' AND ran_at>=?",
+        (fresh_since.strftime("%Y-%m-%dT%H:%M:%S"),)).fetchone()[0]
+    without_fresh = missing["open_without_fresh_prediction"]
+    # Coverage denominator counts OPEN_STATUSES directly, matching
+    # without_fresh; completeness open_total (NOT done/closed) can
+    # differ if a status outside both sets ever appears, and
+    # subtracting across the two definitions would silently drift.
+    cov_open = conn.execute(
+        "SELECT COUNT(*) FROM items WHERE status IN (%s)"
+        % ",".join("?" * len(OPEN_STATUSES)),
+        OPEN_STATUSES).fetchone()[0]
+    with_fresh = cov_open - without_fresh
+    max_coverable = min(cov_open,
+                        prediction_cap * triage_runs_in_window)
+    floor_without = cov_open - max_coverable
+    prediction_coverage = {
+        "open_total": cov_open,
+        "with_fresh": with_fresh,
+        "without_fresh": without_fresh,
+        "fresh_rate": (round(with_fresh / cov_open, 4)
+                       if cov_open else None),
+        "fresh_window_hours": prediction_fresh_hours,
+        "triage_runs_in_window": triage_runs_in_window,
+        "prediction_cap_per_run": prediction_cap,
+        "max_coverable": max_coverable,
+        "floor_without_fresh": floor_without,
+        "excess_without_fresh": without_fresh - floor_without,
+    }
     freshness = {
         "job_age_hours": job_age_hours,
         "stale_jobs": stale_detail,
@@ -205,4 +249,5 @@ def check_invariants(register, now=None, schedule=None,
     }
     return {"ok": all(v == 0 for v in violations.values()),
             "violations": violations, "missing": missing,
-            "completeness": completeness, "freshness": freshness}
+            "completeness": completeness, "freshness": freshness,
+            "prediction_coverage": prediction_coverage}

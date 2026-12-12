@@ -1,3 +1,11 @@
+## 1.70.0
+- Prediction coverage floor (docs/67): prediction_coverage block
+  with fresh_rate, triage runs in window, max_coverable under the
+  per-run cap, floor_without_fresh and excess_without_fresh.
+  Live aggregates: open 82, with_fresh 20, without 62 = floor,
+  excess 0 (bare 62 had read as failure at the design ceiling).
+  291 starter tests pass. Proof 31 held.
+
 ## 1.69.0
 - False-overdue aging (docs/66): violation counts only assertions
   within false_overdue_window_days (default 7); all-time total kept

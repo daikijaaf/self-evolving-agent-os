@@ -218,6 +218,49 @@ class CompletenessTest(unittest.TestCase):
         self.assertIsNone(c["missing_any_rate"])
         self.assertIsNone(c["fully_specified_rate"])
 
+class PredictionCoverageTest(unittest.TestCase):
+    def _setup(self, n_items, pred_item_indexes, runs):
+        reg = Register(":memory:")
+        ids = [reg.add_item("action", f"i{k}", owner="o")[0]
+               for k in range(n_items)]
+        for t in runs:
+            reg.conn.execute(
+                "INSERT INTO job_runs(job,ran_at,status,detail) "
+                "VALUES('hourly-triage',?,'ok','')", (t,))
+        for k in pred_item_indexes:
+            reg.conn.execute(
+                "INSERT INTO predictions(item_id,predicted_at,score) "
+                "VALUES(?,'2026-12-12T11:30:00',0.5)", (ids[k],))
+        reg.conn.commit()
+        return check_invariants(
+            reg, now=datetime(2026, 12, 12, 12),
+            schedule={"jobs": []}, prediction_cap=2
+        )["prediction_coverage"]
+
+    def test_at_ceiling_excess_zero(self):
+        # 5 open, 1 run, cap 2: without=3 is the floor, not failure.
+        c = self._setup(5, [0, 1], ["2026-12-12T11:30:00"])
+        self.assertEqual(c["with_fresh"], 2)
+        self.assertEqual(c["without_fresh"], 3)
+        self.assertEqual(c["floor_without_fresh"], 3)
+        self.assertEqual(c["excess_without_fresh"], 0)
+        self.assertEqual(c["fresh_rate"], 0.4)
+
+    def test_overlap_runs_excess_positive(self):
+        # 2 runs could cover 4 distinct; same 2 covered: excess 2.
+        c = self._setup(5, [0, 1], ["2026-12-12T10:30:00",
+                                     "2026-12-12T11:30:00"])
+        self.assertEqual(c["max_coverable"], 4)
+        self.assertEqual(c["excess_without_fresh"], 2)
+
+    def test_beyond_cap_excess_negative_and_empty_rate_none(self):
+        # Non-triage callers covered 3 with no triage run: excess -3.
+        c = self._setup(3, [0, 1, 2], [])
+        self.assertEqual(c["excess_without_fresh"], -3)
+        empty = self._setup(0, [], [])
+        self.assertIsNone(empty["fresh_rate"])
+        self.assertEqual(empty["excess_without_fresh"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
