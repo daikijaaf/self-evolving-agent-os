@@ -70,3 +70,72 @@ def recovery_test(state, directory=None):
     with open(path, encoding="utf-8") as fh:
         restored = json.load(fh)
     return restored
+
+
+def funnel_check(stages):
+    """Ordered stage counts -> conversions, bottleneck, violations.
+
+    A funnel stage may only shrink. Growth between stages means the
+    stages are not nested cohorts (or counting is broken); that is a
+    violation, not a conversion above 100%. Empty stage = unmeasured
+    downstream, conversions become None, never zero-filled.
+    """
+    names = [name for name, _ in stages]
+    counts = [count for _, count in stages]
+    conversions, violations = [], []
+    for i in range(1, len(stages)):
+        prev, cur = counts[i - 1], counts[i]
+        if prev is None or cur is None or prev == 0:
+            conversions.append(None)
+            continue
+        if cur > prev:
+            violations.append(
+                f"{names[i]} ({cur}) exceeds {names[i-1]} ({prev}): "
+                "stages are not a nested cohort")
+        conversions.append(cur / prev)
+    measured = [(names[i + 1], c) for i, c in enumerate(conversions)
+                if c is not None]
+    bottleneck = min(measured, key=lambda x: x[1]) if measured else None
+    overall = None
+    if counts and counts[0] and counts[-1] is not None:
+        overall = counts[-1] / counts[0]
+    return {"stages": stages, "conversions": conversions,
+            "bottleneck": bottleneck, "overall": overall,
+            "violations": violations}
+
+
+def cluster_check(counts):
+    """Cluster size counts -> concentration and singleton waste.
+
+    High singleton rate means the taxonomy is finer than the data:
+    clusters describe nothing. Top-share near 1 means one bucket
+    swallows everything. Both are reported, neither is scored.
+    """
+    total = sum(counts.values())
+    if not total:
+        return {"clusters": 0, "total": 0, "singleton_rate": None,
+                "top_share": None, "effective_clusters": None}
+    singletons = sum(1 for c in counts.values() if c == 1)
+    shares = [c / total for c in counts.values()]
+    return {"clusters": len(counts), "total": total,
+            "singleton_rate": singletons / len(counts),
+            "top_share": max(shares),
+            "effective_clusters": 1.0 / sum(s * s for s in shares)}
+
+
+def derivative(series):
+    """Per-period deltas and acceleration; None where unmeasured."""
+    deltas = [None if a is None or b is None else b - a
+              for a, b in zip(series, series[1:])]
+    accel = [None if a is None or b is None else b - a
+             for a, b in zip(deltas, deltas[1:])]
+    return {"deltas": deltas, "acceleration": accel}
+
+
+def accumulation_check(cumulative):
+    """Cumulative series must never decrease; decreases are violations."""
+    violations = [i for i in range(1, len(cumulative))
+                  if cumulative[i] is not None
+                  and cumulative[i - 1] is not None
+                  and cumulative[i] < cumulative[i - 1]]
+    return {"monotonic": not violations, "violations_at": violations}

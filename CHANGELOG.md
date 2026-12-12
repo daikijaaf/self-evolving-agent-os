@@ -1,3 +1,14 @@
+## 1.75.0
+- Analytics 7 patterns (docs/72): aggregation, experimentation,
+  prediction, decision trees, accumulation already existed; funnel
+  and clustering were missing as checks. funnel_check,
+  cluster_check, derivative, accumulation_check added to
+  kpi_baseline (no new module), 6 tests. Live: item funnel
+  83->15 due (18.1%)->1 done, bottleneck due-setting; label funnel
+  468 proxy->60 human gold (12.8%); kind top share 53.0%,
+  effective clusters 2.49/5; media topics 147 categories/179 items.
+  Proof 31 held.
+
 ## 1.74.0
 - Skill-sync gate (docs/71): code commits must touch skills/ or
   carry `Skill-sync: none - <reason>` waiver; docs/ sync no longer
