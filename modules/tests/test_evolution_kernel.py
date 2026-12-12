@@ -96,3 +96,28 @@ def test_skill_sync_gate_strict():
 
 class T3(unittest.TestCase):
     test_skill_sync_gate_strict=staticmethod(test_skill_sync_gate_strict)
+
+def test_skill_sync_gate_bypasses_closed():
+    # docs/73: enforcement files are code; waiver cannot be quoted
+    # prose or space-padded; no_code never counts as blocked.
+    for f in [".github/workflows/test.yml", ".githooks/commit-msg",
+              "starter/install.sh", "modules/X.PY", "modules/x.pyw"]:
+        assert skill_sync_gate([f])["status"] == "blocked", f
+    assert skill_sync_gate(["examples/x/.github/workflows/t.yml"])["status"] == "no_code"
+    assert not skill_sync_gate(
+        ["modules/x.py"], "fix\n\nSkill-sync: none - a         ")["pass"]
+    assert not skill_sync_gate(
+        ["modules/x.py"],
+        'add "Skill-sync: none - your reason here" to waive')["pass"]
+    assert skill_sync_gate(
+        ["modules/x.py"],
+        "fix\n\nSkill-sync: none - internal rename only")["status"] == "waived"
+    r = skill_sync_rate([{"status": "synced"}, {"status": "no_code"},
+                         {"status": "waived"}])
+    assert r["code_commits"] == 2 and r["blocked"] == 0
+    assert r["waived_rate"] == 0.5 and r["accounted_rate"] == 1.0
+    assert skill_sync_rate([{"status": "no_code"}])["sync_rate"] is None
+
+class T4(unittest.TestCase):
+    test_skill_sync_gate_bypasses_closed = staticmethod(
+        test_skill_sync_gate_bypasses_closed)

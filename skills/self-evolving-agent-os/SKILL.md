@@ -249,3 +249,14 @@ missing. Use kpi_baseline funnel_check (growth between stages =
 violation, empty = unmeasured), cluster_check (singleton rate, top
 share, effective clusters), derivative, accumulation_check.
 Live bottlenecks: due-setting 15/83, human gold 60/468 proxy.
+
+## Skill-sync gate bypasses (v1.76, docs/73)
+Code for the gate is not only .py: .pyw/.js/.sh (case-insensitive),
+.githooks/* and .github/workflows/*.yml|yaml count, because the
+enforcement files guarding the gate must not be editable without
+sync or waiver. Waiver must be its own line with >=10
+non-whitespace reason characters; quoted format examples and
+space-padded reasons do not waive. skill_sync_rate excludes
+no_code and prints waived_rate (creep target <=10%; measured 0%).
+Backtest: 107 commits, classifications unchanged, last-50
+accounted still 43.59%; do not claim >=90% until measured.

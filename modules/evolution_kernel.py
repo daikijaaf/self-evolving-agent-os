@@ -172,11 +172,26 @@ def correction_item(report, owner_approved=False):
 # Waived is accounted, not synced; both rates are reported so the
 # waiver cannot quietly become the norm (target: waived <=10%).
 import re as _re
-_WAIVER = _re.compile(r"skill-sync:\s*none\s*[-—:]\s*(.{10,})", _re.I)
+# Waiver must be its own line: a quoted example of the format inside
+# prose must not self-waive, and the reason needs >=10 non-whitespace
+# characters (space padding a 1-char reason passed before, docs/73).
+_WAIVER = _re.compile(
+    r"^\s*skill-sync:\s*none\s*[-—:]\s*(\S.*)$", _re.I | _re.M)
+def _is_code_file(f):
+    """Behavior-changing files, not only .py: the gate's own CI
+    workflow and commit-msg hook are enforcement code; weakening
+    them without sync/waiver was a silent bypass (docs/73)."""
+    if f.startswith("examples/") or "/tests/" in f:
+        return False
+    lf = f.lower()
+    if lf.endswith((".py", ".pyw", ".js", ".sh")):
+        return True
+    if f.startswith(".githooks/"):
+        return True
+    return (f.startswith(".github/workflows/")
+            and lf.endswith((".yml", ".yaml")))
 def skill_sync_gate(changed_files, message=""):
-    code = [f for f in changed_files
-            if f.endswith(".py") and "/tests/" not in f
-            and not f.startswith("examples/")]
+    code = [f for f in changed_files if _is_code_file(f)]
     skills = [f for f in changed_files
               if f.startswith("skills/") or f.endswith("SKILL.md")]
     if not code:
@@ -185,19 +200,24 @@ def skill_sync_gate(changed_files, message=""):
         return {"pass":True,"status":"synced","code_files":len(code),
                 "skill_files":len(skills)}
     m = _WAIVER.search(message or "")
-    if m:
+    if m and len(_re.sub(r"\s", "", m.group(1))) >= 10:
         return {"pass":True,"status":"waived","code_files":len(code),
                 "reason":m.group(1).strip()}
     return {"pass":False,"status":"blocked","code_files":len(code),
             "reason":"code changed, no skill sync and no "
                      "'Skill-sync: none - <reason>' waiver"}
 def skill_sync_rate(records):
-    """records: gate results for code commits. Returns synced,
-    waived, blocked counts and synced/accounted rates."""
-    n = len(records)
-    s = sum(r["status"]=="synced" for r in records)
-    w = sum(r["status"]=="waived" for r in records)
+    """records: gate results. no_code records are excluded, never
+    silently counted as blocked. Returns synced, waived, blocked
+    counts and synced/accounted rates (None when no code commits:
+    unmeasured, not zero)."""
+    recs = [r for r in records
+            if r.get("status") in ("synced", "waived", "blocked")]
+    n = len(recs)
+    s = sum(r["status"]=="synced" for r in recs)
+    w = sum(r["status"]=="waived" for r in recs)
     return {"code_commits":n,"synced":s,"waived":w,
             "blocked":n-s-w,
             "sync_rate":round(s/n,4) if n else None,
-            "accounted_rate":round((s+w)/n,4) if n else None}
+            "accounted_rate":round((s+w)/n,4) if n else None,
+            "waived_rate":round(w/n,4) if n else None}

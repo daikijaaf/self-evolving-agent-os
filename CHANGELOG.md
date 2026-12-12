@@ -1,3 +1,14 @@
+## 1.76.0
+- Skill-sync gate bypasses closed (docs/73): enforcement files
+  (.githooks/*, .github/workflows/*.yml|yaml) and .pyw/.js/.sh
+  count as code; waiver must be its own line with >=10
+  non-whitespace reason chars (quoted examples and space padding
+  no longer waive); skill_sync_rate excludes no_code and prints
+  waived_rate. Backtest all 107 commits: classifications
+  unchanged (23 synced / 56 blocked / 28 no_code / 0 waived),
+  last-50 accounted still 43.59%, waiver creep 0%. 373 module +
+  295 starter tests pass. Proof 31 held.
+
 ## 1.75.0
 - Analytics 7 patterns (docs/72): aggregation, experimentation,
   prediction, decision trees, accumulation already existed; funnel
