@@ -155,8 +155,7 @@ def skill_sync_check(changed_files, message="", skill_diff=None):
     strict gate blocks. One definition only: warn == blocked.
     skill_doc_files now counts skills/ and SKILL.md only."""
     r = skill_sync_gate(changed_files, message, skill_diff=skill_diff)
-    skills = [f for f in changed_files
-              if f.startswith("skills/") or f.endswith("SKILL.md")]
+    skills = [f for f in changed_files if is_skill_file(f)]
     return {"code_files": r["code_files"],
             "skill_doc_files": len(skills),
             "warn": r["status"] == "blocked",
@@ -181,6 +180,14 @@ import re as _re
 # characters (space padding a 1-char reason passed before, docs/73).
 _WAIVER = _re.compile(
     r"^\s*skill-sync:\s*none\s*[-—:]\s*(\S.*)$", _re.I | _re.M)
+def is_skill_file(f):
+    """One skill-file definition for gate, legacy check and CLI
+    (docs/78). A SKILL.md counts only as an exact basename:
+    endswith("SKILL.md") also matched docs/notSKILL.md, so a
+    lookalike filename synced a code commit. skills/ prefix is
+    the owner rule as written (any file under skills/)."""
+    return f.startswith("skills/") or f == "SKILL.md" \
+        or f.endswith("/SKILL.md")
 def _is_code_file(f):
     """Behavior-changing files, not only .py: the gate's own CI
     workflow and commit-msg hook are enforcement code; weakening
@@ -239,8 +246,7 @@ def _skill_diff_substantive(diff):
     return any(text and added[text] > removed[text] for text in added)
 def skill_sync_gate(changed_files, message="", skill_diff=None):
     code = [f for f in changed_files if _is_code_file(f)]
-    skills = [f for f in changed_files
-              if f.startswith("skills/") or f.endswith("SKILL.md")]
+    skills = [f for f in changed_files if is_skill_file(f)]
     if not code:
         return {"pass":True,"status":"no_code","code_files":0}
     # skill_diff=None keeps the filename-only verdict for callers

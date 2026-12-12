@@ -293,3 +293,12 @@ the waiver, resolving the docs/75 undecided. Eval/demo/result
 JSON and templates stay data; training config stays undecided.
 Backtest: 110 commits, zero reclassified, last-50 accounted
 51.28% (20/39, waived 0%); >=90% not claimed until measured.
+
+## Skill-sync exact basename (v1.81, docs/78)
+A skill file is skills/ prefix or an exact SKILL.md basename
+(root or nested), via the one exported is_skill_file predicate
+shared by gate, legacy check and CLI. Lookalike names such as
+docs/notSKILL.md no longer sync a code commit (they did before:
+endswith matched). Backtest: 112 commits, zero lookalike files
+in history, zero reclassified, waiver creep 0%; >=90% not
+claimed until measured.

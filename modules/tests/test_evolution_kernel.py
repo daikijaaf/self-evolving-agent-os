@@ -208,3 +208,23 @@ def test_skill_sync_check_matches_gate():
 class T8(unittest.TestCase):
     test_skill_sync_check_matches_gate = staticmethod(
         test_skill_sync_check_matches_gate)
+
+def test_skill_file_basename_exact():
+    # docs/78: endswith("SKILL.md") synced lookalike filenames.
+    for f in ["docs/notSKILL.md", "docs/xSKILL.md", "a/bSKILL.md"]:
+        assert not is_skill_file(f), f
+        assert skill_sync_gate(["modules/x.py", f],
+                               skill_diff="+new line\n"
+                               )["status"] == "blocked", f
+        assert skill_sync_check(["modules/x.py", f]
+                                )["skill_doc_files"] == 0, f
+    for f in ["SKILL.md", "anywhere/SKILL.md", "skills/y.md",
+              "skills/y/skill.yaml"]:
+        assert is_skill_file(f), f
+        assert skill_sync_gate(["modules/x.py", f],
+                               skill_diff="+new line\n"
+                               )["status"] == "synced", f
+
+class T9(unittest.TestCase):
+    test_skill_file_basename_exact = staticmethod(
+        test_skill_file_basename_exact)

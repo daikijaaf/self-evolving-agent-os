@@ -7,14 +7,16 @@
 """
 import argparse, subprocess, sys
 sys.path.insert(0, "modules")
-from evolution_kernel import skill_sync_gate, skill_sync_rate
+from evolution_kernel import (is_skill_file, skill_sync_gate,
+                              skill_sync_rate)
 
 def git(*a):
     return subprocess.check_output(["git",*a], text=True)
 
 def skill_files(files):
-    return [f for f in files
-            if f.startswith("skills/") or f.endswith("SKILL.md")]
+    # Same predicate as the gate (docs/78): a local copy here is
+    # how the diff selection and the verdict drift apart.
+    return [f for f in files if is_skill_file(f)]
 
 def measure(n):
     rows = git("log", f"-{n}", "--format=%H%x00%B%x1e").split("\x1e")

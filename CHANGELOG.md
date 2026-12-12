@@ -1,3 +1,11 @@
+## 1.81.0
+- Skill-sync exact basename (docs/78): is_skill_file is the one
+  skill-file predicate for gate, legacy check and CLI; a
+  SKILL.md counts only as an exact basename, so lookalikes
+  (docs/notSKILL.md) no longer sync a code commit. Backtest
+  all 112 commits: zero lookalike files, zero reclassified,
+  waiver creep 0%. Proof 31 held.
+
 ## 1.80.0
 - Skill-sync one definition (docs/77): legacy skill_sync_check
   delegated to the strict skill_sync_gate (warn == blocked,
