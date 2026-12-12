@@ -147,17 +147,21 @@ def answer_gate(red_flags=(), clarify=None, existing_artifact=None,
             "provenance":prov, "accuracy_cap":stale_doc_cap(skill_age_days),
             "critic_independent":critic_ok,
             "critic_note":"critic only if independent; price latency"}
-def skill_sync_check(changed_files):
-    """PR hook analog: code changed without skill/doc change warns.
-    Anthropic: ~90% of data PRs update a skill. Ours is measured
-    per change set, never assumed."""
-    code = [f for f in changed_files
-            if f.endswith(".py") and "/tests/" not in f]
-    synced = [f for f in changed_files
-              if f.startswith(("skills/","docs/")) or f.endswith("SKILL.md")]
-    return {"code_files":len(code), "skill_doc_files":len(synced),
-            "warn": bool(code) and not synced,
-            "reason":"code changed, no skill/doc sync" if code and not synced else "ok"}
+def skill_sync_check(changed_files, message="", skill_diff=None):
+    """Legacy warn-shaped view of skill_sync_gate (docs/77).
+
+    It previously reimplemented a looser rule (.py only, docs/
+    counted), so it said ok on 42 of 111 historical commits the
+    strict gate blocks. One definition only: warn == blocked.
+    skill_doc_files now counts skills/ and SKILL.md only."""
+    r = skill_sync_gate(changed_files, message, skill_diff=skill_diff)
+    skills = [f for f in changed_files
+              if f.startswith("skills/") or f.endswith("SKILL.md")]
+    return {"code_files": r["code_files"],
+            "skill_doc_files": len(skills),
+            "warn": r["status"] == "blocked",
+            "status": r["status"],
+            "reason": r.get("reason", "ok")}
 def correction_item(report, owner_approved=False):
     """Correction loop: a wrong-answer report becomes a one-line
     fix proposal; it applies only after owner approval."""

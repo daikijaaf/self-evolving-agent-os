@@ -187,3 +187,24 @@ def test_skill_sync_runtime_config_is_code():
 class T7(unittest.TestCase):
     test_skill_sync_runtime_config_is_code = staticmethod(
         test_skill_sync_runtime_config_is_code)
+
+def test_skill_sync_check_matches_gate():
+    # docs/77: legacy check must not contradict the strict gate.
+    for files in [["modules/x.py", "docs/71.md"],
+                  ["starter/config/schedule.json"],
+                  [".github/workflows/ci.yml"], ["scripts/x.sh"]]:
+        assert skill_sync_check(files)["warn"], files
+        assert skill_sync_check(files)["status"] == "blocked"
+    assert not skill_sync_check(
+        ["modules/x.py", "skills/y/SKILL.md"])["warn"]
+    assert not skill_sync_check(["docs/70.md"])["warn"]
+    assert skill_sync_check(["modules/x.py", "docs/71.md"]
+                            )["skill_doc_files"] == 0
+    w = skill_sync_check(
+        ["modules/x.py"],
+        "fix\n\nSkill-sync: none - internal rename only")
+    assert not w["warn"] and w["status"] == "waived"
+
+class T8(unittest.TestCase):
+    test_skill_sync_check_matches_gate = staticmethod(
+        test_skill_sync_check_matches_gate)

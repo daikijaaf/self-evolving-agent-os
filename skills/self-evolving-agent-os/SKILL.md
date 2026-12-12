@@ -242,6 +242,11 @@ scripts/skill_sync_gate.py (--staged hook mode, --last N measure),
 .githooks/commit-msg, CI enforces newest code commit. Report
 synced and waived separately; waived target <=10%.
 
+## Skill-sync one definition (v1.80, docs/77)
+skill_sync_check is only a warn-shaped view of skill_sync_gate
+(warn == blocked); never reimplement a looser sync rule beside
+the gate. docs/ does not count as sync in either entry point.
+
 ## Analytics 7 (v1.75, docs/72)
 Aggregation, experimentation, prediction, decision-tree rules and
 accumulation already existed; funnel and clustering checks were

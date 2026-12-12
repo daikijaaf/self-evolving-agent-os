@@ -1,3 +1,12 @@
+## 1.80.0
+- Skill-sync one definition (docs/77): legacy skill_sync_check
+  delegated to the strict skill_sync_gate (warn == blocked,
+  docs/ no longer counts); it previously said ok on 42 of 111
+  historical commits the gate blocks (filename-only backtest:
+  legacy warn 14 vs blocked 56). Gate classifications and the
+  last-50 accounted rate unchanged; waiver creep 0%.
+  Proof 31 held.
+
 ## 1.79.0
 - Skill-sync runtime config (docs/76): non-Markdown
   starter/config/* and .github/dependabot.yml|yaml count as
