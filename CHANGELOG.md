@@ -1,3 +1,10 @@
+## 1.71.0
+- One open definition (docs/68): invariants count OPEN_STATUSES
+  everywhere (was NOT done/closed in completeness/missing vs
+  OPEN_STATUSES in coverage); unknown_status_items violation for
+  status outside STATUSES. Live aggregates unchanged: open 82,
+  unknown 0. 293 starter tests pass. Proof 31 held.
+
 ## 1.70.0
 - Prediction coverage floor (docs/67): prediction_coverage block
   with fresh_rate, triage runs in window, max_coverable under the

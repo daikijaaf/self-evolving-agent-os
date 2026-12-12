@@ -262,5 +262,32 @@ class PredictionCoverageTest(unittest.TestCase):
         self.assertEqual(empty["excess_without_fresh"], 0)
 
 
+class UnknownStatusTest(unittest.TestCase):
+    def test_unknown_status_is_violation_not_open(self):
+        reg = Register(":memory:")
+        reg.add_item("action", "normal", owner="o")
+        bad = reg.add_item("action", "migrated", owner="o")[0]
+        # Bypass write-path validation, as a migration/restore would.
+        reg.conn.execute(
+            "UPDATE items SET status='archived' WHERE id=?", (bad,))
+        reg.conn.commit()
+        r = check_invariants(reg, schedule={"jobs": []})
+        self.assertEqual(r["violations"]["unknown_status_items"], 1)
+        self.assertFalse(r["ok"])
+        # One open definition: unknown counts as open nowhere.
+        self.assertEqual(r["completeness"]["open_total"], 1)
+        self.assertEqual(r["prediction_coverage"]["open_total"], 1)
+        self.assertEqual(r["missing"]["open_missing_due"], 1)
+
+    def test_known_statuses_no_violation(self):
+        reg = Register(":memory:")
+        reg.add_item("action", "a", owner="o")
+        done = reg.add_item("action", "b", owner="o")[0]
+        reg.update_item(done, status="done")
+        r = check_invariants(reg, schedule={"jobs": []})
+        self.assertEqual(r["violations"]["unknown_status_items"], 0)
+        self.assertEqual(r["completeness"]["open_total"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

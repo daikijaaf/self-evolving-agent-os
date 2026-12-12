@@ -67,13 +67,25 @@ Checks:
   claimed ok without producing its predictions. Open items without
   a fresh prediction are missing, not violations: predict_all caps
   at the top 20 by risk, so full coverage was never the design.
+- one open definition: completeness/missing counted open as
+  NOT IN ('done','closed') while coverage counted OPEN_STATUSES.
+  The two agree only while STATUSES is exactly those six; a future
+  terminal status would count as open in one block and not the
+  other, and an unknown status (migration, direct SQL, restore)
+  counted as open in completeness yet invisible to coverage.
+  Write-path validation does not cover those routes. All blocks
+  now count OPEN_STATUSES, and status NOT IN STATUSES is the
+  unknown_status_items violation, so drift is mechanical, not
+  silent. Live 2026-12-12 aggregates: open 82, done 1, unknown 0;
+  counts unchanged by the unification.
 """
 from __future__ import annotations
 
 import statistics
 from datetime import timedelta
 
-from .core import DEFAULT_SCHEDULE, OPEN_STATUSES, parse_dt, utcnow
+from .core import (DEFAULT_SCHEDULE, OPEN_STATUSES, STATUSES,
+                   parse_dt, utcnow)
 
 
 def check_invariants(register, now=None, schedule=None,
@@ -83,6 +95,10 @@ def check_invariants(register, now=None, schedule=None,
     schedule = schedule if schedule is not None else DEFAULT_SCHEDULE
     conn = register.conn
     one = lambda sql: conn.execute(sql).fetchone()[0]
+    open_ph = ",".join("?" * len(OPEN_STATUSES))
+    open_count = lambda where="": conn.execute(
+        "SELECT COUNT(*) FROM items WHERE status IN (%s) %s"
+        % (open_ph, where), OPEN_STATUSES).fetchone()[0]
     false_overdue_sql = (
         "SELECT COUNT(*) FROM labels l JOIN items i "
         "ON i.id=l.item_id WHERE l.label='overdue-risk' "
@@ -103,6 +119,10 @@ def check_invariants(register, now=None, schedule=None,
             "AND NOT EXISTS (SELECT 1 FROM labels c "
             "WHERE c.item_id=a.item_id AND c.label=a.label "
             "AND c.source=a.source AND a.id<c.id AND c.id<b.id)"),
+        "unknown_status_items": conn.execute(
+            "SELECT COUNT(*) FROM items WHERE status NOT IN (%s)"
+            % ",".join("?" * len(STATUSES)),
+            STATUSES).fetchone()[0],
         "empty_normalized": one(
             "SELECT COUNT(*) FROM items WHERE normalized=''"),
         "orphan_labels": one(
@@ -113,17 +133,12 @@ def check_invariants(register, now=None, schedule=None,
             (false_overdue_cutoff,)).fetchone()[0],
     }
     missing = {
-        "open_missing_due": one(
-            "SELECT COUNT(*) FROM items WHERE due IS NULL "
-            "AND status NOT IN ('done','closed')"),
-        "open_missing_source_ts": one(
-            "SELECT COUNT(*) FROM items WHERE source_ts IS NULL "
-            "AND status NOT IN ('done','closed')"),
-        "open_missing_definition_of_done": one(
-            "SELECT COUNT(*) FROM items "
-            "WHERE (definition_of_done IS NULL "
-            "OR definition_of_done='') "
-            "AND status NOT IN ('done','closed')"),
+        "open_missing_due": open_count("AND due IS NULL"),
+        "open_missing_source_ts": open_count(
+            "AND source_ts IS NULL"),
+        "open_missing_definition_of_done": open_count(
+            "AND (definition_of_done IS NULL "
+            "OR definition_of_done='')"),
         "false_overdue_historical_total": one(false_overdue_sql),
     }
     job_age_hours = {}
@@ -180,20 +195,14 @@ def check_invariants(register, now=None, schedule=None,
         % ",".join("?" * len(OPEN_STATUSES)),
         (*OPEN_STATUSES,
          fresh_since.strftime("%Y-%m-%dT%H:%M:%S"))).fetchone()[0]
-    open_total = one(
-        "SELECT COUNT(*) FROM items "
-        "WHERE status NOT IN ('done','closed')")
+    open_total = open_count()
     gap = ("(due IS NULL OR source_ts IS NULL "
            "OR definition_of_done IS NULL OR definition_of_done='')")
     all_gap = ("(due IS NULL AND source_ts IS NULL "
                "AND (definition_of_done IS NULL "
                "OR definition_of_done=''))")
-    missing_any = one(
-        "SELECT COUNT(*) FROM items WHERE status NOT IN "
-        "('done','closed') AND " + gap)
-    missing_all = one(
-        "SELECT COUNT(*) FROM items WHERE status NOT IN "
-        "('done','closed') AND " + all_gap)
+    missing_any = open_count("AND " + gap)
+    missing_all = open_count("AND " + all_gap)
     rate = lambda n: (round(n / open_total, 4)
                       if open_total else None)
     completeness = {
@@ -215,14 +224,7 @@ def check_invariants(register, now=None, schedule=None,
         "AND status='ok' AND ran_at>=?",
         (fresh_since.strftime("%Y-%m-%dT%H:%M:%S"),)).fetchone()[0]
     without_fresh = missing["open_without_fresh_prediction"]
-    # Coverage denominator counts OPEN_STATUSES directly, matching
-    # without_fresh; completeness open_total (NOT done/closed) can
-    # differ if a status outside both sets ever appears, and
-    # subtracting across the two definitions would silently drift.
-    cov_open = conn.execute(
-        "SELECT COUNT(*) FROM items WHERE status IN (%s)"
-        % ",".join("?" * len(OPEN_STATUSES)),
-        OPEN_STATUSES).fetchone()[0]
+    cov_open = open_total  # same OPEN_STATUSES definition
     with_fresh = cov_open - without_fresh
     max_coverable = min(cov_open,
                         prediction_cap * triage_runs_in_window)
