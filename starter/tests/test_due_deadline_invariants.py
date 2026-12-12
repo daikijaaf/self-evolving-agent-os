@@ -289,5 +289,52 @@ class UnknownStatusTest(unittest.TestCase):
         self.assertEqual(r["completeness"]["open_total"], 1)
 
 
+class OrphanEventTest(unittest.TestCase):
+    def _event_item_ids(self, reg):
+        return [r[0] for r in reg.conn.execute(
+            "SELECT item_id FROM events ORDER BY id")]
+
+    def test_audit_parse_explicit_references_only(self):
+        reg = Register(":memory:")
+        item_id, _ = reg.add_item("action", "real", owner="o")
+        # Thought id first, real item reference later: link the item.
+        reg.audit("thought-add",
+                  f"thought #999 [premise] via test item #{item_id}")
+        # Thought id alone and a kind-word count: no link invented.
+        reg.audit("thought-add", "thought #998 [premise] via test")
+        reg.audit("job", "hourly-triage: ok risk 5 items scanned")
+        # Decision format keeps its leading #id link.
+        reg.audit("decision", f"#{item_id}: chosen")
+        ids = self._event_item_ids(reg)
+        # First two events are add_item's audits, both item-linked.
+        self.assertEqual(ids, [item_id, item_id, item_id,
+                               None, None, item_id])
+
+    def test_orphan_event_recent_violation_old_historical(self):
+        reg = Register(":memory:")
+        reg.add_item("action", "real", owner="o")
+        # Bypass the parse fix, as pre-fix history / direct SQL would.
+        reg.conn.execute(
+            "INSERT INTO events(ts,event_type,item_id,detail,meta) "
+            "VALUES('2026-12-12T10:00:00','thought-add',999,'x','{}')")
+        reg.conn.execute(
+            "INSERT INTO events(ts,event_type,item_id,detail,meta) "
+            "VALUES('2026-11-01T10:00:00','thought-add',998,'x','{}')")
+        reg.conn.commit()
+        r = check_invariants(reg, now=datetime(2026, 12, 12, 12),
+                             schedule={"jobs": []})
+        self.assertEqual(r["violations"]["orphan_events"], 1)
+        self.assertEqual(
+            r["missing"]["orphan_events_historical_total"], 2)
+        self.assertFalse(r["ok"])
+        # After the window, history remains but no longer blocks ok
+        # on this check (other violations may still apply).
+        r2 = check_invariants(reg, now=datetime(2026, 12, 25, 12),
+                              schedule={"jobs": []})
+        self.assertEqual(r2["violations"]["orphan_events"], 0)
+        self.assertEqual(
+            r2["missing"]["orphan_events_historical_total"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

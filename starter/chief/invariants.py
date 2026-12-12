@@ -17,6 +17,20 @@ Checks:
   combinatorially, n repeats counting n(n-1)/2);
 - empty normalized titles (merge-collision risk);
 - orphan labels (item_id with no item);
+- orphan events (item_id with no item): the event ledger's item_id
+  was regex-parsed from free-text audit detail, and a bare "#N"
+  matched thought ids while kind words matched counts, so live
+  2026-12-12 252 of 502 non-null event item_ids pointed at no item
+  (239 thought-add, 13 job) while orphan_labels read 0. The parse
+  now accepts only explicit item references; the violation counts
+  orphan events inside orphan_event_window_days (default 7, as
+  false_overdue) and the all-time total is
+  missing.orphan_events_historical_total, because append-only
+  history as a permanent violation cannot distinguish a new
+  regression from the fixed one. Predictions are not gated here:
+  they are written with a validated item_id, not parsed text
+  (live orphan predictions 0); if that write path changes, gate
+  it then.
 - false overdue: auto overdue-risk at weight >= 0.95 asserted on
   or before a date-only due date (due date is inclusive; see
   core.due_deadline). The violation counts only assertions inside
@@ -90,7 +104,8 @@ from .core import (DEFAULT_SCHEDULE, OPEN_STATUSES, STATUSES,
 
 def check_invariants(register, now=None, schedule=None,
                      prediction_fresh_hours=2.0,
-                     false_overdue_window_days=7, prediction_cap=20):
+                     false_overdue_window_days=7, prediction_cap=20,
+                     orphan_event_window_days=7):
     now = now or utcnow()
     schedule = schedule if schedule is not None else DEFAULT_SCHEDULE
     conn = register.conn
@@ -107,6 +122,13 @@ def check_invariants(register, now=None, schedule=None,
         "AND date(l.created_at)<=date(i.due)")
     false_overdue_cutoff = (
         now - timedelta(days=false_overdue_window_days)
+    ).strftime("%Y-%m-%dT%H:%M:%S")
+    orphan_event_sql = (
+        "SELECT COUNT(*) FROM events e LEFT JOIN items i "
+        "ON i.id=e.item_id WHERE e.item_id IS NOT NULL "
+        "AND i.id IS NULL")
+    orphan_event_cutoff = (
+        now - timedelta(days=orphan_event_window_days)
     ).strftime("%Y-%m-%dT%H:%M:%S")
     violations = {
         "duplicate_label_assertions_7d": one(
@@ -131,6 +153,9 @@ def check_invariants(register, now=None, schedule=None,
         "false_overdue_on_due_date": conn.execute(
             false_overdue_sql + " AND l.created_at>=?",
             (false_overdue_cutoff,)).fetchone()[0],
+        "orphan_events": conn.execute(
+            orphan_event_sql + " AND e.ts>=?",
+            (orphan_event_cutoff,)).fetchone()[0],
     }
     missing = {
         "open_missing_due": open_count("AND due IS NULL"),
@@ -140,6 +165,7 @@ def check_invariants(register, now=None, schedule=None,
             "AND (definition_of_done IS NULL "
             "OR definition_of_done='')"),
         "false_overdue_historical_total": one(false_overdue_sql),
+        "orphan_events_historical_total": one(orphan_event_sql),
     }
     job_age_hours = {}
     stale_detail = []

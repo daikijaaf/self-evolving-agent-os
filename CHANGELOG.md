@@ -1,3 +1,13 @@
+## 1.72.0
+- Orphan events (docs/69): audit detail parse narrowed to explicit
+  item references ("item #N", leading "kind N:" / "#N:"); bare
+  "#N" had matched thought ids and kind words matched counts.
+  Live aggregates: 252 of 502 non-null event item_ids orphaned
+  (239 thought-add, 13 job) while orphan_labels read 0.
+  violations.orphan_events (7-day window) +
+  missing.orphan_events_historical_total. VERSION lag fixed.
+  295 starter tests pass. Proof 31 held.
+
 ## 1.71.0
 - One open definition (docs/68): invariants count OPEN_STATUSES
   everywhere (was NOT done/closed in completeness/missing vs

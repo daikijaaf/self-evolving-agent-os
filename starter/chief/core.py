@@ -327,9 +327,19 @@ class Register:
         # Event ledger: every movement that reaches the audit log is
         # also an append-only event, the raw accumulation layer that
         # auto-labeling and prediction read. Item id is parsed from
-        # the detail when present; unparsed events still accumulate.
-        m = re.search(r"(?:item #?|#|action |decision |question |risk |"
-                      r"commitment |watchlist |gap )(\d+)", detail or "")
+        # the detail only in explicit item-reference positions:
+        # "item #N" anywhere, or a leading "kind N:" / "#N:" (the
+        # add/decision formats). A bare "#N" or kind word anywhere
+        # matched thought ids ("thought #239 ...") and counts
+        # ("risk 5 ..."): live 2026-12-12, 252 of 502 non-null
+        # event item_ids pointed at no item, and the rest of the
+        # thought-add events linked to whichever item shared the
+        # thought's id. Unparsed events still accumulate, unlinked.
+        text = detail or ""
+        m = (re.search(r"\bitem #?(\d+)", text)
+             or re.match(r"(?:action|decision|question|risk|"
+                         r"commitment|watchlist|gap) (\d+):", text)
+             or re.match(r"#(\d+):", text))
         self.conn.execute(
             "INSERT INTO events(ts,event_type,item_id,detail,meta) "
             "VALUES(?,?,?,?,?)",
