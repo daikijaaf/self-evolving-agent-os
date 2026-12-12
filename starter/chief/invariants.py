@@ -19,9 +19,15 @@ Checks:
 - orphan labels (item_id with no item);
 - false overdue: auto overdue-risk at weight >= 0.95 asserted on
   or before a date-only due date (due date is inclusive; see
-  core.due_deadline). Historical rows from before that fix will
-  count here until they age out of relevance; they are evidence,
-  not deleted.
+  core.due_deadline). The violation counts only assertions inside
+  false_overdue_window_days (default 7, the duplicate-assertion
+  relevance window); the all-time total is reported as
+  missing.false_overdue_historical_total. Counting history as a
+  violation forever made ok unreachable under append-only (rows
+  are evidence, never deleted), so a permanently red gate could
+  not distinguish a new regression from a fixed one. The window
+  length is a convention, not measured; it is a parameter so a
+  different relevance horizon needs no code change.
 - stale expected jobs: a scheduled job whose last ok run is older
   than twice its cadence (the watchdog convention). A job that has
   never run ok is missing/unmeasured, not a violation: a fresh
@@ -57,11 +63,21 @@ from .core import DEFAULT_SCHEDULE, OPEN_STATUSES, parse_dt, utcnow
 
 
 def check_invariants(register, now=None, schedule=None,
-                     prediction_fresh_hours=2.0):
+                     prediction_fresh_hours=2.0,
+                     false_overdue_window_days=7):
     now = now or utcnow()
     schedule = schedule if schedule is not None else DEFAULT_SCHEDULE
     conn = register.conn
     one = lambda sql: conn.execute(sql).fetchone()[0]
+    false_overdue_sql = (
+        "SELECT COUNT(*) FROM labels l JOIN items i "
+        "ON i.id=l.item_id WHERE l.label='overdue-risk' "
+        "AND l.source='auto' AND l.weight>=0.95 "
+        "AND length(i.due)=10 "
+        "AND date(l.created_at)<=date(i.due)")
+    false_overdue_cutoff = (
+        now - timedelta(days=false_overdue_window_days)
+    ).strftime("%Y-%m-%dT%H:%M:%S")
     violations = {
         "duplicate_label_assertions_7d": one(
             "SELECT COUNT(*) FROM labels a JOIN labels b "
@@ -78,12 +94,9 @@ def check_invariants(register, now=None, schedule=None,
         "orphan_labels": one(
             "SELECT COUNT(*) FROM labels l LEFT JOIN items i "
             "ON i.id=l.item_id WHERE i.id IS NULL"),
-        "false_overdue_on_due_date": one(
-            "SELECT COUNT(*) FROM labels l JOIN items i "
-            "ON i.id=l.item_id WHERE l.label='overdue-risk' "
-            "AND l.source='auto' AND l.weight>=0.95 "
-            "AND length(i.due)=10 "
-            "AND date(l.created_at)<=date(i.due)"),
+        "false_overdue_on_due_date": conn.execute(
+            false_overdue_sql + " AND l.created_at>=?",
+            (false_overdue_cutoff,)).fetchone()[0],
     }
     missing = {
         "open_missing_due": one(
@@ -97,6 +110,7 @@ def check_invariants(register, now=None, schedule=None,
             "WHERE (definition_of_done IS NULL "
             "OR definition_of_done='') "
             "AND status NOT IN ('done','closed')"),
+        "false_overdue_historical_total": one(false_overdue_sql),
     }
     job_age_hours = {}
     stale_detail = []

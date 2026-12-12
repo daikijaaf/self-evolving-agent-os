@@ -1,3 +1,11 @@
+## 1.69.0
+- False-overdue aging (docs/66): violation counts only assertions
+  within false_overdue_window_days (default 7); all-time total kept
+  as missing.false_overdue_historical_total. All-history violation
+  made ok unreachable under append-only after the due fix. Live
+  aggregates: violation 2 now, 0 at +8d simulated, historical 2.
+  288 starter tests pass. Proof 31 held.
+
 ## 1.68.0
 - Completeness rates + overlap (docs/65): check_invariants gains a
   completeness block (open_total, per-field missing rates,

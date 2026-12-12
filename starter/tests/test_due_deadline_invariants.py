@@ -56,10 +56,28 @@ class InvariantsTest(unittest.TestCase):
                                   due="2026-12-12")
         reg.add_label(item_id, "overdue-risk", weight=0.95,
                       source="auto", now=datetime(2026, 12, 12, 1))
-        report = check_invariants(reg)
+        report = check_invariants(reg, now=datetime(2026, 12, 12, 12))
         self.assertFalse(report["ok"])
         self.assertEqual(
             report["violations"]["false_overdue_on_due_date"], 1)
+        self.assertEqual(
+            report["missing"]["false_overdue_historical_total"], 1)
+
+    def test_false_overdue_ages_out_of_violation_not_history(self):
+        # Append-only rows are never deleted; a fixed bug must still
+        # let the gate go green, with the total kept as state.
+        reg = Register(":memory:")
+        item_id, _ = reg.add_item("action", "x", owner="o",
+                                  due="2026-12-12")
+        reg.add_label(item_id, "overdue-risk", weight=0.95,
+                      source="auto", now=datetime(2026, 12, 12, 1))
+        report = check_invariants(reg, now=datetime(2026, 12, 20, 12),
+                                  schedule={"jobs": []})
+        self.assertEqual(
+            report["violations"]["false_overdue_on_due_date"], 0)
+        self.assertEqual(
+            report["missing"]["false_overdue_historical_total"], 1)
+        self.assertTrue(report["ok"], report)
 
 
 class DuplicateLabelTest(unittest.TestCase):
