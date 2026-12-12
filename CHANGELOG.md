@@ -1,3 +1,12 @@
+## 1.82.0
+- Skill-sync rename-aware enumeration (docs/79): staged and
+  measure modes use --name-status -M with both rename paths and
+  skill sections of the full -M diff; renaming code out no
+  longer passes as no_code and moving a doc into skills/ no
+  longer syncs as a fake addition. Merges diff vs first parent,
+  root uses --root. Backtest all 113 commits: zero
+  reclassified, waiver creep 0%. Proof 31 held.
+
 ## 1.81.0
 - Skill-sync exact basename (docs/78): is_skill_file is the one
   skill-file predicate for gate, legacy check and CLI; a

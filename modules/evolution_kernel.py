@@ -188,6 +188,40 @@ def is_skill_file(f):
     the owner rule as written (any file under skills/)."""
     return f.startswith("skills/") or f == "SKILL.md" \
         or f.endswith("/SKILL.md")
+def parse_name_status(text):
+    """Changed paths from `git diff --name-status -M` output
+    (docs/79). Rename/copy rows carry both paths: --name-only
+    shows only the new name, so renaming modules/x.py to
+    modules/x.txt staged as no_code and passed the gate."""
+    files = []
+    for line in (text or "").splitlines():
+        parts = line.split("\t")
+        if len(parts) > 1:
+            files.extend(p for p in parts[1:] if p)
+    return files
+def skill_diff_sections(full_diff):
+    """Skill-file sections of a full `git diff -M` (docs/79).
+    The CLI used to diff with only skill paths as pathspec,
+    which excludes a rename's source, so git reported the moved
+    file as a full addition and a move-only touch counted as
+    substantive sync (docs/74 said it must not). Selecting
+    sections from the full rename-aware diff keeps the pairing:
+    a pure rename section has no +/- lines. Target path comes
+    from rename/copy-to when present, else the b/ side."""
+    out = []
+    for sec in (full_diff or "").split("diff --git ")[1:]:
+        target = None
+        for ln in sec.splitlines():
+            if ln.startswith(("rename to ", "copy to ")):
+                target = ln.split(" ", 2)[2]
+                break
+        if target is None:
+            head = sec.splitlines()[0] if sec.splitlines() else ""
+            target = head.split(" b/", 1)[-1] if " b/" in head \
+                else head
+        if is_skill_file(target):
+            out.append(sec)
+    return "\n".join(out)
 def _is_code_file(f):
     """Behavior-changing files, not only .py: the gate's own CI
     workflow and commit-msg hook are enforcement code; weakening

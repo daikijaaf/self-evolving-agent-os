@@ -228,3 +228,36 @@ def test_skill_file_basename_exact():
 class T9(unittest.TestCase):
     test_skill_file_basename_exact = staticmethod(
         test_skill_file_basename_exact)
+
+def test_skill_sync_rename_aware_enumeration():
+    # docs/79: --name-only hid a rename's source, so renaming code
+    # to .txt staged as no_code; a skill-only pathspec diff broke
+    # rename pairing, so a move into skills/ looked like a full
+    # addition and synced. Both paths + full-diff sections now.
+    files = parse_name_status(
+        "R100\tmodules/x.py\tmodules/x.txt\nM\tdocs/79.md\n")
+    assert files == ["modules/x.py", "modules/x.txt", "docs/79.md"]
+    assert skill_sync_gate(files)["status"] == "blocked"
+    move = ("diff --git a/docs/notes.md b/skills/notes.md\n"
+            "similarity index 100%\n"
+            "rename from docs/notes.md\n"
+            "rename to skills/notes.md\n"
+            "diff --git a/modules/x.py b/modules/x.py\n"
+            "--- a/modules/x.py\n+++ b/modules/x.py\n"
+            "@@ -1 +1,2 @@\n y=2\n+z=3\n")
+    r = skill_sync_gate(
+        ["docs/notes.md", "skills/notes.md", "modules/x.py"],
+        skill_diff=skill_diff_sections(move))
+    assert r["status"] == "blocked", r
+    edit = ("diff --git a/skills/a.md b/skills/a.md\n"
+            "--- a/skills/a.md\n+++ b/skills/a.md\n"
+            "@@ -1 +1,2 @@\n old\n+new guidance line\n")
+    assert skill_sync_gate(
+        ["modules/x.py", "skills/a.md"],
+        skill_diff=skill_diff_sections(edit))["status"] == "synced"
+    # Code-only diff sections never leak into the skill diff.
+    assert skill_diff_sections(move).count("+z=3") == 0
+
+class T10(unittest.TestCase):
+    test_skill_sync_rename_aware_enumeration = staticmethod(
+        test_skill_sync_rename_aware_enumeration)

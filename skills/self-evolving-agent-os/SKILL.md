@@ -302,3 +302,12 @@ docs/notSKILL.md no longer sync a code commit (they did before:
 endswith matched). Backtest: 112 commits, zero lookalike files
 in history, zero reclassified, waiver creep 0%; >=90% not
 claimed until measured.
+
+## Skill-sync rename-aware enumeration (v1.82, docs/79)
+Gate enumeration is rename-aware in staged and measure modes:
+--name-status -M expanded to both paths (renaming code to .txt
+no longer stages as no_code), skill diff selected as sections
+of the full -M diff (a move into skills/ no longer diffs as a
+full addition and syncs), merges diff against first parent,
+root uses --root. Backtest: 113 commits, zero reclassified,
+waiver creep 0%; >=90% not claimed until measured.

@@ -4,19 +4,25 @@
   --staged --message-file F   commit-msg hook mode (exit 1 blocked)
   --last N                    measure last N commits (report only)
   --last N --enforce          also exit 1 if newest code commit blocked
+
+File enumeration is rename-aware in both modes (docs/79):
+--name-status -M expanded to both paths, and the skill diff is
+selected from the full -M diff, never a skill-only pathspec
+(which breaks rename pairing and makes a move look like an
+addition). Merge commits diff against the first parent and the
+root commit uses --root; plain diff-tree shows neither.
 """
 import argparse, subprocess, sys
 sys.path.insert(0, "modules")
-from evolution_kernel import (is_skill_file, skill_sync_gate,
-                              skill_sync_rate)
+from evolution_kernel import (parse_name_status, skill_diff_sections,
+                              skill_sync_gate, skill_sync_rate)
 
 def git(*a):
     return subprocess.check_output(["git",*a], text=True)
 
-def skill_files(files):
-    # Same predicate as the gate (docs/78): a local copy here is
-    # how the diff selection and the verdict drift apart.
-    return [f for f in files if is_skill_file(f)]
+def verdict(files, msg, full_diff):
+    return skill_sync_gate(files, msg,
+                           skill_diff=skill_diff_sections(full_diff))
 
 def measure(n):
     rows = git("log", f"-{n}", "--format=%H%x00%B%x1e").split("\x1e")
@@ -24,11 +30,18 @@ def measure(n):
     for row in rows:
         if "\x00" not in row: continue
         h, msg = row.strip().split("\x00", 1)
-        files = git("diff-tree","--no-commit-id","--name-only","-r",h).splitlines()
-        sf = skill_files(files)
-        diff = (git("diff-tree","--no-commit-id","-p","-r",h,"--",*sf)
-                if sf else "")
-        r = skill_sync_gate(files, msg, skill_diff=diff)
+        parents = git("rev-list", "--parents", "-n", "1", h).split()[1:]
+        if len(parents) > 1:
+            files = parse_name_status(git(
+                "diff", "--name-status", "-M", parents[0], h))
+            diff = git("diff", "-M", parents[0], h)
+        else:
+            files = parse_name_status(git(
+                "diff-tree", "--root", "--no-commit-id",
+                "--name-status", "-M", "-r", h))
+            diff = git("diff-tree", "--root", "--no-commit-id",
+                       "-p", "-M", "-r", h)
+        r = verdict(files, msg, diff)
         if r["status"] != "no_code":
             out.append((h[:7], msg.splitlines()[0][:60], r))
     return out
@@ -41,11 +54,11 @@ def main():
     p.add_argument("--enforce", action="store_true")
     a = p.parse_args()
     if a.staged:
-        files = git("diff","--cached","--name-only").splitlines()
+        files = parse_name_status(git(
+            "diff", "--cached", "--name-status", "-M"))
         msg = open(a.message_file).read() if a.message_file else ""
-        sf = skill_files(files)
-        diff = git("diff","--cached","--",*sf) if sf else ""
-        r = skill_sync_gate(files, msg, skill_diff=diff)
+        diff = git("diff", "--cached", "-M")
+        r = verdict(files, msg, diff)
         print("skill-sync:", r)
         if not r["pass"]:
             print("Update skills/ (SKILL.md) in this commit, or add "
