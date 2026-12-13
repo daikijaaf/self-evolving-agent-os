@@ -1,3 +1,12 @@
+## 1.99.0
+- Falsifiable proof hole (docs/96): a proof_hole claim now needs
+  proof_measurement and proof_falsifier, and inventory_units must
+  be a non-negative integer count. Loophole shapes measured 4/4
+  allowed before, 4/4 blocked after; empty-spin exemption only
+  for a falsifiable hole. Backtest 130 subjects: detached lower
+  bound 12.3%, unclassified unmeasured. Same-family proxy,
+  inventory 0, proof 31 held. Update, not Evolution.
+
 ## 1.98.0
 - Pre-work cycle governor (docs/95): cycle_governor blocks a
   proposed cycle before work when it names no constant, neither

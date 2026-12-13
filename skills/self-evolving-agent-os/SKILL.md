@@ -506,3 +506,15 @@ a named proof hole. Naming a hole is necessary, not proof:
 same-family proxy, inventory 0, proof 31 held. Backtest bounds:
 129 subjects, gate-hardening detached lower bound 12.4%
 (last 30: 53.3%), unclassified unmeasured.
+
+## Falsifiable proof hole (v1.99, docs/96)
+Naming a proof hole is not closing it: cycle_accounting requires
+proof_measurement and proof_falsifier with every proof_hole claim,
+and inventory_units must be a non-negative integer count (bool,
+negative and string counts block). Measured loophole shapes
+(proof_hole "x", units -5/"yes"/True) went 4/4 allow to 4/4
+block; the empty-spin exemption applies only to a falsifiable
+hole. Fields are a pre-registered commitment, not proof;
+post-cycle closure audit is undecided. Backtest 130 subjects:
+detached lower bound 12.3%, unclassified unmeasured, inventory
+0, proof 31 held. Update, not Evolution.

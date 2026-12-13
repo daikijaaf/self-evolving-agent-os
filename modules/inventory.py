@@ -94,16 +94,35 @@ def cycle_accounting(cycle):
     """Account one evolution cycle against docs/87/88.
 
     cycle keys: constant, inventory_units (int), proof_hole (str),
-    owner_minutes, queue_additions [{item, why_owner}].
+    proof_measurement, proof_falsifier, owner_minutes,
+    queue_additions [{item, why_owner}].
     A cycle naming no constant, or neither inventory nor a proof
-    hole, is detached. Queue additions without why_owner are
+    hole, is detached; a hole without measurement and falsifier
+    is naming, not closing (docs/96). Queue additions without why_owner are
     rejected: owner time is priced, the governor applies to the
     owner's labor too.
     """
     problems = []
     if cycle.get("constant") not in CONSTANTS:
         problems.append("no integration constant named")
-    if not cycle.get("inventory_units") and not cycle.get("proof_hole"):
+    units = cycle.get("inventory_units")
+    # bool is an int subclass; True is not one observed unit.
+    if units is not None and (isinstance(units, bool)
+                              or not isinstance(units, int) or units < 0):
+        problems.append("inventory_units is not a non-negative count")
+        units = 0
+    hole = cycle.get("proof_hole")
+    if hole is not None and not (isinstance(hole, str) and hole.strip()):
+        problems.append("proof_hole is not a named hole")
+        hole = None
+    if hole and not (str(cycle.get("proof_measurement") or "").strip()
+                     and str(cycle.get("proof_falsifier") or "").strip()):
+        # docs/96: naming is necessary, not closing. A hole claim
+        # without how it is measured and what result would falsify
+        # or stop the cycle is a same-family proxy loophole: any
+        # string ("x") accounted a cycle and exempted empty spin.
+        problems.append("proof hole named without measurement/falsifier")
+    if not units and not hole:
         problems.append("names neither inventory unit nor proof hole")
     rejected_queue = [q.get("item") for q in cycle.get("queue_additions", [])
                       if not q.get("why_owner")]
@@ -114,8 +133,8 @@ def cycle_accounting(cycle):
         "status": "detached" if problems else "accounted",
         "problems": problems,
         "constant": cycle.get("constant"),
-        "inventory_units": cycle.get("inventory_units") or 0,
-        "proof_hole": cycle.get("proof_hole"),
+        "inventory_units": units or 0,
+        "proof_hole": hole,
         # Unrecorded owner time is unmeasured, never zero.
         "owner_minutes": cycle.get("owner_minutes"),
         "owner_time_measured": cycle.get("owner_minutes") is not None,

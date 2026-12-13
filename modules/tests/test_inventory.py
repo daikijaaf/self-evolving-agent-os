@@ -56,6 +56,8 @@ class TestInventory(unittest.TestCase):
     def test_cycle_accounted_and_queue_needs_why_owner(self):
         r = cycle_accounting({
             "constant": "user", "proof_hole": "inventory unmeasured",
+            "proof_measurement": "third-party applications observed",
+            "proof_falsifier": "zero observed stays unmeasured",
             "owner_minutes": 0,
             "queue_additions": [{"item": "confirm unit",
                                  "why_owner": "constructed definition"}]})
@@ -108,6 +110,8 @@ class TestCycleGovernor(unittest.TestCase):
         from modules.inventory import cycle_governor
         r = cycle_governor({"constant": "user",
                             "proof_hole": "detached share prospective",
+                            "proof_measurement": "next 30 cycle statuses",
+                            "proof_falsifier": "detached share not below bound",
                             "owner_minutes": 0})
         self.assertEqual(r["decision"], "allow")
         self.assertEqual(r["proof"], 0.31)
@@ -125,5 +129,18 @@ class TestCycleGovernor(unittest.TestCase):
                            prior)
         self.assertEqual(r["decision"], "block")
         r2 = cycle_governor({"constant": "user",
-                             "proof_hole": "named hole"}, prior)
+                             "proof_hole": "named hole",
+                             "proof_measurement": "before/after counts",
+                             "proof_falsifier": "no measured delta"}, prior)
         self.assertEqual(r2["decision"], "allow")
+
+    def test_naming_alone_does_not_account_or_exempt(self):
+        # docs/96 loophole shapes, measured allowed before the fix.
+        from modules.inventory import cycle_governor
+        for proposal in ({"constant": "user", "proof_hole": "x"},
+                         {"constant": "user", "inventory_units": -5},
+                         {"constant": "user", "inventory_units": "yes"},
+                         {"constant": "user", "inventory_units": True}):
+            r = cycle_governor(proposal, ("detached", "detached"))
+            self.assertEqual(r["decision"], "block", proposal)
+            self.assertEqual(r["accounting"]["status"], "detached")
