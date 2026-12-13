@@ -63,6 +63,26 @@ class TestDeclarativeExtractor(unittest.TestCase):
         self.assertEqual((kind, source),
                          ("none", "declarative_abstain"))
 
+    def test_unnamed_brain_refused(self):
+        # docs/100: measured before, an unnamed brain scored 1.0 with
+        # brain_id None, unattributable under brain replaceability.
+        with self.assertRaises(ValueError):
+            extract("x", brain=lambda t: "risk")
+        with self.assertRaises(ValueError):
+            extract("x", brain=lambda t: "risk", brain_id="  ")
+        rows = [{"id": "1", "line": "x", "gold": "action"}]
+        with self.assertRaises(ValueError):
+            score_frozen(rows, gold_hash(rows), brain=lambda t: "action")
+
+    def test_degenerate_gold_sets_refused(self):
+        # docs/100: duplicates inflated n 1->5 at precision 1.0,
+        # invalid gold scored silently, empty set returned n=0.
+        dup = [{"id": "1", "line": "We decided it",
+                "gold": "decision"}] * 5
+        bad = [{"id": "1", "line": "hello", "gold": "bogus"}]
+        for rows in (dup, bad, []):
+            with self.assertRaises(ValueError):
+                score_frozen(rows, gold_hash(rows))
 
 if __name__ == "__main__":
     unittest.main()

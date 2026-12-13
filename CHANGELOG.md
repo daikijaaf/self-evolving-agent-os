@@ -1,3 +1,18 @@
+## 1.103.0
+- Extractor harness integrity (docs/100): measured four degenerate
+  shapes the docs/99 harness allowed: an unnamed brain scoring 1.0
+  with brain_id None (unattributable under brain replaceability),
+  duplicate gold ids inflating n 1 to 5 at precision 1.0, an
+  invalid gold label scored silently, and an empty gold set
+  returning a score-shaped n=0. extract now requires a non-empty
+  brain_id with any brain; score_frozen refuses empty/non-list
+  sets, malformed rows, duplicate ids, and gold outside KINDS
+  before the hash check. Four shapes 4/4 refused after; synthetic
+  set unchanged; no other caller in repo. Real recall still
+  unmeasured pending new frozen human gold (owner labeling).
+  Inventory 0, soul 81 / vessel 90 / proof 31 held. Update, not
+  Evolution.
+
 ## 1.102.0
 - Declarative extractor prototype, brain-replaceable (docs/99):
   deterministic EN/JA declarative fallback with explicit abstention

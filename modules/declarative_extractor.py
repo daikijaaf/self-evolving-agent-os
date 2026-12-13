@@ -59,6 +59,10 @@ def extract(text, brain=None, brain_id=None):
     in source as brain_fallback:<reason>. brain_id is recorded so a
     score can never be attributed to an unnamed model.
     """
+    if brain is not None and not (isinstance(brain_id, str)
+                                  and brain_id.strip()):
+        raise ValueError("brain requires a non-empty brain_id; "
+                         "an unnamed brain score is unattributable")
     if brain is None:
         kind, source = extract_declarative(text)
         return {"kind": kind, "source": source, "brain_id": None}
@@ -88,6 +92,22 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
     longer matches frozen_hash: retuning after seeing gold must use a
     new set and a new hash, never edit the scored one.
     """
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("gold set must be a non-empty list; "
+                         "an empty set scores nothing")
+    seen = set()
+    for r in rows:
+        if not isinstance(r, dict) or not isinstance(r.get("id"), str) \
+                or not r["id"].strip() or not isinstance(r.get("line"), str):
+            raise ValueError("each gold row needs a non-empty string id "
+                             "and a string line")
+        if r["id"] in seen:
+            raise ValueError("duplicate gold id %r; duplicates inflate n"
+                             % r["id"])
+        seen.add(r["id"])
+        if r.get("gold") not in KINDS:
+            raise ValueError("gold label %r not in KINDS; invalid gold "
+                             "must not be silently scored" % (r.get("gold"),))
     if gold_hash(rows) != frozen_hash:
         raise ValueError("gold set does not match frozen hash; "
                          "refusing to score a retuned set")

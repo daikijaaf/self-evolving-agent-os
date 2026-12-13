@@ -55,3 +55,10 @@ without this measured fallback. Score only against a frozen gold set
 (SHA-256 recorded before scoring; score_frozen refuses a retuned
 set). Synthetic scores are harness checks, never capability claims;
 the proof hole closes only on new frozen human gold scored once.
+
+## Extractor harness integrity (v1.103, docs/100)
+A frozen hash guards retuning, not well-formedness. Before any
+extractor score is reported: the brain must be named (non-empty
+brain_id, required, not optional), gold ids unique, gold labels
+inside KINDS, set non-empty. Degenerate shapes produce no score
+at all rather than a caveated one; measured 4/4 refused.
