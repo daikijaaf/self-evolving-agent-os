@@ -434,3 +434,15 @@ are scored by decisions actually changed against the previous
 version's counterfactual; a version that changed no decision is
 demoted to decoration. Owner correction always wins. Happiness
 approach is unmeasured, stated as unmeasured, never as zero.
+
+## Skill-sync fixture data (v1.93, docs/90)
+XML/JSON under a `fixtures/` segment is code: fixture HTML
+(docs/86) and JS were gated, but the 7 XML feed fixtures and
+1 JSON fixture the snapshot tests copy and assert rows and
+idempotency against staged as no_code. Weakening a feed must
+sync skills or carry a visible waiver. XML/JSON elsewhere
+(mostly results) stays data; csv/txt fixtures are unmeasured
+and stay undecided. Backtest: 124 commits, zero reclassified,
+waiver creep 0%; >=90% not claimed until measured. Gate
+hardening is detached accumulation (docs/87/88), not
+phase-one progress; proof 31 held.

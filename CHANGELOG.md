@@ -1,3 +1,14 @@
+## 1.93.0
+- Skill-sync fixture data (docs/90): XML/JSON under a
+  fixtures/ segment is code. Fixture HTML (docs/86) and JS
+  were gated but the 7 XML feed fixtures and 1 JSON fixture
+  the snapshot tests assert against staged as no_code, so
+  weakening a feed changed what tests prove silently.
+  Segment-scoped, measured extensions only; csv/txt fixtures
+  unmeasured, undecided. Backtest: 124 commits, zero
+  reclassified, waiver creep 0%; >=90% not claimed until
+  measured. Proof 31 held.
+
 ## 1.92.0
 - Vision-definition problem statement (docs/89): owner problem
   statement 3 incorporated anonymized, cross-linked with docs/87

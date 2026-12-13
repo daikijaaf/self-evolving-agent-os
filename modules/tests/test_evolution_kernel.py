@@ -387,6 +387,23 @@ def test_skill_sync_html_is_code():
         ["examples/browser-agent-lab/site/index.html",
          "skills/y/SKILL.md"])["status"] == "synced"
 
+def test_skill_sync_fixture_data_is_code():
+    # docs/90: XML/JSON under a fixtures/ segment are proof
+    # inputs the snapshot tests assert against; the same
+    # extensions elsewhere stay data.
+    for f in ["examples/autonomous-baseline-agent/fixtures/arxiv_cs_ai.xml",
+              "examples/autonomous-baseline-agent/fixtures/hackernews.json",
+              "fixtures/feed.xml"]:
+        assert skill_sync_gate([f])["status"] == "blocked", f
+    for f in ["examples/rag-eval-lab/results/run.json",
+              "docs/architecture.xml",
+              "examples/x/fixtures/prices.csv",
+              "examples/x/fixtures/notes.txt"]:
+        assert skill_sync_gate([f])["status"] == "no_code", f
+    assert skill_sync_gate(
+        ["examples/autonomous-baseline-agent/fixtures/arxiv_cs_ai.xml",
+         "skills/y/SKILL.md"])["status"] == "synced"
+
 class T13(unittest.TestCase):
     test_skill_sync_eval_inputs_are_code = staticmethod(
         test_skill_sync_eval_inputs_are_code)
@@ -398,3 +415,5 @@ class T13(unittest.TestCase):
         test_skill_sync_demo_expected_is_code)
     test_skill_sync_html_is_code = staticmethod(
         test_skill_sync_html_is_code)
+    test_skill_sync_fixture_data_is_code = staticmethod(
+        test_skill_sync_fixture_data_is_code)

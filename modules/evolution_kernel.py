@@ -330,6 +330,19 @@ def _is_code_file(f):
             and ("/eval/" in lf or "/gold/" in lf
                  or base.startswith("gold")):
         return True
+    # Fixture data is proof input (docs/90): fixture HTML has
+    # been code since docs/86 and fixture JS since docs/73, but
+    # the 7 XML feed fixtures and 1 JSON fixture the snapshot
+    # tests copy and assert against staged as no_code, so
+    # emptying a feed changed what the tests prove silently.
+    # Segment-scoped to fixtures/ and measured extensions only:
+    # XML/JSON elsewhere (208 JSON, mostly results) stays data,
+    # and unmeasured fixture extensions (csv/txt) stay
+    # undecided rather than gated by analogy.
+    if lf.endswith((".xml", ".json")) \
+            and ("/fixtures/" in lf
+                 or lf.startswith("fixtures/")):
+        return True
     return f in (".github/dependabot.yml", ".github/dependabot.yaml")
 def _skill_diff_substantive(diff):
     """Sync means net-new skill content, not a touch (docs/74).
