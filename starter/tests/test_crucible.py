@@ -220,6 +220,30 @@ class MassDisciplineTests(unittest.TestCase):
                 crucible.confirm_once(reg, "never-frozen",
                                       ["h1"], "pass")
 
+    def test_invalid_shapes_do_not_claim(self):
+        # docs/111: same rules as modules/holdout_discipline.py.
+        for fn in (lambda: crucible.bonferroni([-0.5, 0.9]),
+                   lambda: crucible.bonferroni([0.9], alpha=2),
+                   lambda: crucible.benjamini_hochberg(
+                       [float("nan"), 0.001]),
+                   lambda: crucible.expected_false_discoveries(-100)):
+            with self.assertRaises(ValueError):
+                fn()
+        self.assertFalse(crucible.validate_split(["a"], [])["disjoint"])
+        self.assertFalse(
+            crucible.validate_split(["h1"], [" h1 "])["disjoint"])
+        with tempfile.TemporaryDirectory() as d:
+            reg = Register(os.path.join(d, "t.db"))
+            with self.assertRaises(ValueError):
+                crucible.register_claim(reg, "c", [])
+            crucible.register_claim(reg, "Claim", ["h1", "h1"])
+            with self.assertRaises(ValueError):
+                crucible.confirm_once(reg, " claim ", ["h1"], "")
+            out = crucible.confirm_once(reg, "CLAIM", [" h1 "], "pass")
+            self.assertEqual(out["result"], "pass")
+            with self.assertRaises(ValueError):
+                crucible.confirm_once(reg, "claim", ["h1"], "again")
+
 
 if __name__ == "__main__":
     unittest.main()

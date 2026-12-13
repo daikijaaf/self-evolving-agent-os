@@ -220,9 +220,54 @@ def judge_pool(candidates, author_family=None, attacker_family=None,
 
 
 # -- 3. mass-production discipline ------------------------------------------
+# Integrity (docs/111), same rules as modules/holdout_discipline.py:
+# invalid shapes must not become discoveries or confirmations.
+def _probability(value, name, allow_zero=False):
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value < 0 or value > 1
+            or (value == 0 and not allow_zero)):
+        raise ValueError(f"{name} must be a finite probability"
+                         f"{' in [0, 1]' if allow_zero else ' in (0, 1]'}"
+                         f": {value!r}")
+    return float(value)
+
+
+def _pvalues(pvalues):
+    return [_probability(p, "p-value", allow_zero=True) for p in pvalues]
+
+
+def _canonical_ids(ids):
+    """Ids as a set: str, stripped, deduplicated. Blank ids raise.
+
+    Case is preserved: holdout ids are machine ids and "H1" vs "h1"
+    may be distinct items."""
+    canonical = [str(i).strip() for i in ids]
+    if any(not i for i in canonical):
+        raise ValueError("holdout/tuning ids must be non-blank")
+    return set(canonical)
+
+
+def _claim_key(claim_key):
+    key = str(claim_key).strip().casefold()
+    if not key:
+        raise ValueError("claim_key must be non-blank")
+    return key
+
+
+def _result_present(result):
+    if result is None:
+        return False
+    if isinstance(result, str):
+        return bool(result.strip())
+    if isinstance(result, (dict, list, tuple, set)):
+        return bool(result)
+    return True  # 0 and False are results, not absence
+
+
 def bonferroni(pvalues, alpha=0.05):
     """Family-wise correction: reject p <= alpha / n."""
-    pvalues = list(pvalues)
+    pvalues = _pvalues(pvalues)
+    alpha = _probability(alpha, "alpha")
     n = len(pvalues)
     threshold = alpha / n if n else alpha
     return {"method": "bonferroni", "n": n, "alpha": alpha,
@@ -234,7 +279,8 @@ def bonferroni(pvalues, alpha=0.05):
 
 def benjamini_hochberg(pvalues, q=0.05):
     """False-discovery-rate correction (BH step-up)."""
-    pvalues = list(pvalues)
+    pvalues = _pvalues(pvalues)
+    q = _probability(q, "q")
     n = len(pvalues)
     order = sorted(range(n), key=lambda i: pvalues[i])
     rejected = []
@@ -254,21 +300,39 @@ def benjamini_hochberg(pvalues, q=0.05):
 def expected_false_discoveries(n_tests, alpha=0.05):
     """Naive testing manufactures discoveries: n * alpha of them
     under no signal. 432 tests at 0.05 -> 21.6 per world."""
+    if (isinstance(n_tests, bool)
+            or not isinstance(n_tests, (int, float))
+            or not math.isfinite(n_tests) or n_tests < 0):
+        raise ValueError(f"n_tests must be a finite count >= 0: {n_tests!r}")
+    alpha = _probability(alpha, "alpha", allow_zero=True)
     return round(n_tests * alpha, 4)
 
 
 def validate_split(tuning_ids, holdout_ids):
     """Split discipline: tuning and confirmation sets must be
-    disjoint; overlap means the holdout was tuned on."""
-    overlap = sorted(set(tuning_ids) & set(holdout_ids), key=str)
-    return {"disjoint": not overlap, "overlap": overlap,
-            "tuning_n": len(set(tuning_ids)),
-            "holdout_n": len(set(holdout_ids))}
+    disjoint; overlap means the holdout was tuned on. An empty
+    holdout confirms nothing, so it is not disjoint-ok; identity
+    is str+strip, matching the frozen hash."""
+    try:
+        tuning = _canonical_ids(tuning_ids)
+        holdout = _canonical_ids(holdout_ids)
+    except ValueError:
+        return {"disjoint": False, "overlap": [],
+                "tuning_n": 0, "holdout_n": 0}
+    overlap = sorted(tuning & holdout)
+    return {"disjoint": bool(holdout) and not overlap,
+            "overlap": overlap,
+            "tuning_n": len(tuning),
+            "holdout_n": len(holdout)}
 
 
 def no_signal_worlds(n_worlds=40, n_tests=432, alpha=0.05, seed=42):
     """Deterministic simulation: p-values uniform under no signal.
     Naive per-test alpha vs Bonferroni-corrected discoveries."""
+    for name, value in (("n_worlds", n_worlds), ("n_tests", n_tests)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{name} must be a positive integer: {value!r}")
+    alpha = _probability(alpha, "alpha")
     rng = random.Random(seed)
     naive_total = corrected_total = 0
     for _ in range(n_worlds):
@@ -294,14 +358,18 @@ CREATE TABLE IF NOT EXISTS mass_confirmations(
 
 
 def _holdout_hash(holdout_ids):
-    joined = "\n".join(sorted(str(i) for i in holdout_ids))
+    joined = "\n".join(sorted(_canonical_ids(holdout_ids)))
     return hashlib.sha256(joined.encode()).hexdigest()
 
 
 def register_claim(register, claim_key, holdout_ids, now=None):
     """Freeze a claim against a holdout before looking at it.
     The hash is the commitment; changing the holdout afterwards
-    is detectable at confirmation time."""
+    is detectable at confirmation time. The claim key is canonical
+    (strip+casefold): respelling it does not buy a second freeze."""
+    claim_key = _claim_key(claim_key)
+    if not _canonical_ids(holdout_ids):
+        raise ValueError("holdout must contain at least one id")
     register.conn.executescript(CONFIRM_SCHEMA)
     now = now or utcnow()
     digest = _holdout_hash(holdout_ids)
@@ -331,7 +399,11 @@ def register_claim(register, claim_key, holdout_ids, now=None):
 def confirm_once(register, claim_key, holdout_ids, result, now=None):
     """One-time confirmation: a frozen holdout confirms a claim
     exactly once. A second confirmation attempt, or a holdout that
-    differs from the frozen hash, is refused."""
+    differs from the frozen hash, is refused. An empty result is
+    refused before the confirmation is consumed."""
+    claim_key = _claim_key(claim_key)
+    if not _result_present(result):
+        raise ValueError("confirmation result must be present")
     register.conn.executescript(CONFIRM_SCHEMA)
     now = now or utcnow()
     row = register.conn.execute(

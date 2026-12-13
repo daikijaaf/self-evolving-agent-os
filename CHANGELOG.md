@@ -1,3 +1,22 @@
+## 1.114.0
+- Holdout confirmation integrity (docs/111): invalid shapes became
+  discoveries/confirmations in both implementations
+  (modules/holdout_discipline.py and starter/chief/crucible.py),
+  measured: negative p-value and alpha/q > 1 rejected, BH kept
+  everything on a NaN p-value, bool False counted as p=0, empty
+  holdout validated ok/disjoint, " h1 " and 1-vs-"1" slipped split
+  identity the frozen hash already merges, an empty key/holdout/
+  result confirmed, respelling a confirmed claim key (" claim ",
+  "CLAIM") confirmed again at a better score, and mutating the
+  result dict rewrote the stored result. Now probabilities are
+  finite and in range (bool refused), holdouts are non-empty sets
+  of non-blank ids, claim keys canonicalize strip+casefold, empty
+  results are refused without consuming the one confirmation, and
+  the stored result is deep-copied. Holdout ids keep case (machine
+  ids); alias keys still evade, undecided. No unknown-task score
+  was run; degrees held soul 81 / vessel 90 / proof 31. Update,
+  not Evolution.
+
 ## 1.113.0
 - Observer numeric integrity (docs/110): invalid numbers became
   claims, measured: whitespace-only evidence and NaN/inf values

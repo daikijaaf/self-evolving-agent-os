@@ -577,3 +577,16 @@ classify_layer treats impossible regime counts (5/3, -1/3) as
 undecided/unmeasured, not instinct-near. Measured before: all
 shapes claimed/continued. Observer field effect unmeasured;
 proof 31 held; Update, not Evolution.
+
+## Holdout confirmation integrity (v1.114, docs/111)
+One-time confirmation must not be voidable by shape, in either
+implementation (modules/holdout_discipline.py, starter crucible):
+p-values finite in [0,1] and alpha/q in (0,1] with bool refused
+(negative p, alpha=2, BH-on-NaN and False-as-p=0 all discovered);
+holdout non-empty, ids non-blank, split identity str+strip
+matching the frozen hash (empty holdout and " h1 "/1-vs-"1" passed
+before); claim key canonical strip+casefold (respelling a confirmed
+claim confirmed again at a better score); empty result refused
+without consuming the confirmation; stored result deep-copied.
+Holdout ids keep case; alias keys evade, undecided. Unknown-task
+advantage still unmeasured; proof 31 held; Update, not Evolution.

@@ -91,6 +91,33 @@ class HoldoutTest(unittest.TestCase):
         self.assertGreater(r["naive_false_per_world"], 15)
         self.assertLess(r["bh_false_per_world"], 1)
 
+    def test_invalid_shapes_do_not_claim(self):
+        # docs/111: each of these claimed/confirmed before the fix.
+        for fn in (lambda: bonferroni([-0.5, 0.9]),
+                   lambda: bonferroni([0.9], alpha=2),
+                   lambda: bonferroni([False]),
+                   lambda: benjamini_hochberg([float("nan"), 0.001]),
+                   lambda: benjamini_hochberg([0.9], q=2)):
+            with self.assertRaises(ValueError):
+                fn()
+        self.assertFalse(validate_split(["a"], [])["ok"])
+        self.assertFalse(validate_split(["h1"], [" h1 "])["ok"])
+        self.assertFalse(validate_split([1], ["1"])["ok"])
+        reg = ClaimRegistry()
+        with self.assertRaises(ValueError):
+            reg.register("c", [])
+        with self.assertRaises(ValueError):
+            reg.register("  ", ["h1"])
+        reg.register("Claim", ["h1", "h1"])
+        with self.assertRaises(ValueError):
+            reg.register(" claim ", ["h1"])  # respelling is not a new claim
+        with self.assertRaises(ValueError):
+            reg.confirm("CLAIM", ["h1"], {})  # empty result, not consumed
+        result = {"f1": 0.5}
+        self.assertEqual(reg.confirm("claim", [" h1 "], result), {"f1": 0.5})
+        result["f1"] = 0.99
+        self.assertEqual(reg.claims["claim"]["result"], {"f1": 0.5})
+
 
 class HumanGoldTest(unittest.TestCase):
     def test_blind_strips_prediction(self):
