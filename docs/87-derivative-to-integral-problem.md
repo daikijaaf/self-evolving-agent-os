@@ -61,7 +61,9 @@ proven. What needs proof is whether something that accumulates
 can be built.
 
 Continuation: docs/88-purpose-function-problem.md (objective
-function, first-phase end, governor on owner labor).
+function, first-phase end, governor on owner labor) and
+docs/89-vision-definition-problem.md (vision definition holes,
+divergence evidence, versioning governor).
 
 ## The problem posed to the OS
 

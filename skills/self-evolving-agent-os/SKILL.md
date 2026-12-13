@@ -417,3 +417,20 @@ not an input: price them, cap queue additions to owner-only
 decisions. Einstein-level and dynamic perfection are bounded
 asymptotes only: staged proxies, one named hole per cycle,
 evidence-free two cycles stop; unmeasured parts justify no labor.
+
+## Vision-definition problem (v1.92, docs/89)
+The life-vision definition is not 0.001 of a complete 1: no
+denominator exists, arrival is structurally impossible, and
+completeness is the wrong yardstick. Measure decision improvement
+per definition unit, with placement where decisions bind. Six
+holes sorted: measurement proxies, partial refusal list and
+versioning closable now; happiness weights, strength, selfhood
+criterion and near waypoints are owner decisions, undecided;
+final weights, far time axis and completeness stay structurally
+open. Divergence between stated vision and recorded choices
+locates holes (detached accumulation, counting over measuring,
+owner time unpriced); it does not fill them. Definition versions
+are scored by decisions actually changed against the previous
+version's counterfactual; a version that changed no decision is
+demoted to decoration. Owner correction always wins. Happiness
+approach is unmeasured, stated as unmeasured, never as zero.

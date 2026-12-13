@@ -2,7 +2,8 @@
 
 - Origin: owner, 2026-12-13. Original held privately by the owner;
   this is the anonymized public version, substance preserved.
-- Continuation of docs/87-derivative-to-integral-problem.md.
+- Continuation of docs/87-derivative-to-integral-problem.md;
+  continued in docs/89-vision-definition-problem.md.
   Trigger: a public Alex Hormozi clip, "the first phase's purpose
   is learning, not earning; spend the first year fixing the model."
 - Status: problem statement plus first answer. Every premise was

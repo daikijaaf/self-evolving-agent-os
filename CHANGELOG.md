@@ -1,3 +1,23 @@
+## 1.92.0
+- Vision-definition problem statement (docs/89): owner problem
+  statement 3 incorporated anonymized, cross-linked with docs/87
+  and docs/88, 4 questions answered under premise attack. The
+  0.001-to-1 scale falls as measurement (no denominator);
+  completeness falls as yardstick; alternative adopted: decision
+  improvement per definition unit, with placement. Six holes
+  sorted: measurement-proxy design, partial refusal list and
+  versioning closable now; happiness weights, strength, selfhood
+  criterion and near waypoints wait on owner decision; final
+  weights, far time axis and completeness structurally
+  unclosable. Divergence evidence from recorded choices:
+  detached accumulation vs stated inventory, version/test growth
+  vs proof 31, constants not governing accumulation, owner time
+  unpriced (queue 46, overdue 8), happiness/strength/selfhood
+  binding no recorded decision. Versioning governor: versions
+  scored by decisions changed, no-decision versions demoted to
+  decoration, owner correction always wins. Proof 31 held.
+  Update, not Evolution.
+
 ## 1.91.0
 - Purpose-function problem statement (docs/88): owner problem
   statement 2 incorporated anonymized, cross-linked with docs/87,
