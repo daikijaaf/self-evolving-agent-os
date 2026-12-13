@@ -16,6 +16,23 @@ def test_adoption_rules():
     assert adopt(0.5,0.5,"qwen","Muse",complexity_delta=-3)["decision"]=="adopt"
     assert adopt(0.5,0.5,"qwen","Muse",complexity_delta=3)["decision"]=="reject"
 
+def test_adoption_invalid_shapes_never_adopt():
+    nan, inf = float("nan"), float("inf")
+    bad = [
+        adopt(0.5,nan,"qwen","Muse"), adopt(nan,0.5,"qwen","Muse"),
+        adopt(0.5,inf,"qwen","Muse"), adopt(False,True,"qwen","Muse"),
+        adopt("1","2","qwen","Muse"),
+        adopt(0.5,0.6,"Muse ","Muse"), adopt(0.5,0.6,"qwen",""),
+        adopt(0.5,0.6,"qwen",None),
+        adopt(0.5,0.6,"qwen","Muse",unknown_tasks="no"),
+        adopt(0.5,0.5,"qwen","Muse",cost_delta=-inf),
+        adopt(0.5,0.5,"qwen","Muse",complexity_delta=nan),
+    ]
+    assert all(r["decision"]=="reject" for r in bad)
+    # normal paths unchanged
+    assert adopt(0.5,0.6,"qwen","Muse")["decision"]=="adopt"
+    assert adopt(0.5,0.5,"qwen","Muse",cost_delta=-1.0)["decision"]=="adopt"
+
 def test_rollback_restores():
     s=snapshot({"a":1}); out=rollback(s,{"a":2})
     assert out["restored"]=={"a":1}

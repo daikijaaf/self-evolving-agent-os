@@ -590,3 +590,14 @@ claim confirmed again at a better score); empty result refused
 without consuming the confirmation; stored result deep-copied.
 Holdout ids keep case; alias keys evade, undecided. Unknown-task
 advantage still unmeasured; proof 31 held; Update, not Evolution.
+
+## Adoption gate integrity (v1.115, docs/112)
+adopt() is the Evolution claim, so invalid shapes must not reach
+it: NaN before/after, inf, bool/string scores, "Claude " vs
+"claude", unnamed author, unknown_tasks="no" and cost_delta=-inf
+all adopted before (10/10 measured). Now finite non-bool
+scores/deltas, canonical strip+casefold non-empty differing
+families, unknown_tasks exactly True; invalid rejects as
+unmeasured, never adopt/rollback. Alias families evade,
+undecided. Unknown-task advantage still unmeasured; proof 31
+held; Update, not Evolution.

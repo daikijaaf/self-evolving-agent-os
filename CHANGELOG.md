@@ -1,3 +1,17 @@
+## 1.115.0
+- Adoption gate integrity (docs/112): the Evolution adoption gate
+  adopted on invalid shapes, measured 10/10: NaN before/after (a
+  failed measurement fell through both comparisons into
+  "improvement"), inf, bool and string scores, "Claude " vs
+  "claude" and unnamed author counted independent,
+  unknown_tasks="no" truthy, cost_delta=-inf made equal scores
+  "cheaper". Now adopt requires finite non-bool scores/deltas,
+  canonical non-empty differing families, unknown_tasks exactly
+  True; invalid is reject (unmeasured), never adopt or rollback.
+  Alias families still evade, undecided. No unknown-task score was
+  run; degrees held soul 81 / vessel 90 / proof 31. Update, not
+  Evolution.
+
 ## 1.114.0
 - Holdout confirmation integrity (docs/111): invalid shapes became
   discoveries/confirmations in both implementations

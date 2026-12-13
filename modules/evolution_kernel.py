@@ -29,13 +29,35 @@ def route_action(tool, args=None, llm_claims_reversible=None):
     return {"route":"execute","reason":"reversible schema"}
 
 # --- Independent adoption gate + rollback
+def _finite_number(v):
+    import math
+    return isinstance(v, (int, float)) and not isinstance(v, bool) \
+        and math.isfinite(v)
 def adopt(before, after, evaluator_family, author_family,
           unknown_tasks=True, complexity_delta=0, cost_delta=0.0):
-    """before/after: measured scores on frozen unknown-task holdout."""
-    if evaluator_family == author_family or not evaluator_family:
+    """before/after: measured scores on frozen unknown-task holdout.
+
+    Adoption is the Evolution claim, so invalid shapes must not
+    reach it (docs/112): NaN compares False against both < and
+    ==, so a failed measurement fell through to "improvement";
+    inf, bool and string scores adopted too; "Claude " vs
+    "claude" and an unnamed author counted as independent;
+    unknown_tasks="no" is truthy; cost_delta=-inf made an equal
+    score "cheaper". Unmeasured is reject, never adopt/rollback.
+    Alias families ("claude-2") still evade: undecided, as in
+    docs/109."""
+    ev = evaluator_family.strip().casefold() \
+        if isinstance(evaluator_family, str) else ""
+    au = author_family.strip().casefold() \
+        if isinstance(author_family, str) else ""
+    if not ev or not au or ev == au:
         return {"decision":"reject","reason":"evaluator not independent"}
-    if not unknown_tasks:
+    if unknown_tasks is not True:
         return {"decision":"reject","reason":"not unknown tasks"}
+    if not all(_finite_number(v) for v in
+               (before, after, complexity_delta, cost_delta)):
+        return {"decision":"reject",
+                "reason":"scores/deltas not finite measured numbers"}
     if after < before:
         return {"decision":"rollback","reason":"regression measured"}
     if after == before:
