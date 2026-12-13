@@ -400,3 +400,20 @@ incremented, or be recorded as detached and capped. Proof of
 accumulation requires stop test, third-party takeover, and
 unknown-task A/B with pre-registered criteria; none run yet.
 Proof 31 does not include accumulation measurement.
+
+## Purpose-function problem (v1.91, docs/88)
+Objective hierarchy: owner happiness is the end; inventory and
+proof are means; earning is a later phase, demoted now; learning
+is a sub-means, never the purpose. Means-promotion is measured:
+detached cycles (gate hardening, ingest, synthetic volume) do not
+count as phase-one progress. First phase ends only when
+accumulation tests pass (unknown-task A/B plus stop or takeover),
+fidelity floors are met on frozen gold/blind sets, and owner load
+(queue, overdue, unnecessary interventions) measurably shrinks;
+criteria are a constructed proposal, undecided pending owner
+confirmation, no date promised. Proof 31 gates the phase; soul 81
+and vessel 90 do not compensate. Owner hours are a cost to reduce,
+not an input: price them, cap queue additions to owner-only
+decisions. Einstein-level and dynamic perfection are bounded
+asymptotes only: staged proxies, one named hole per cycle,
+evidence-free two cycles stop; unmeasured parts justify no labor.

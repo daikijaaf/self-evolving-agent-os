@@ -60,6 +60,9 @@ keeps producing after stopping. Adaptation speed is already
 proven. What needs proof is whether something that accumulates
 can be built.
 
+Continuation: docs/88-purpose-function-problem.md (objective
+function, first-phase end, governor on owner labor).
+
 ## The problem posed to the OS
 
 Owner judgment is derivative-type: situation-indexed, capacity not

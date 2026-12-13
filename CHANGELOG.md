@@ -1,3 +1,18 @@
+## 1.91.0
+- Purpose-function problem statement (docs/88): owner problem
+  statement 2 incorporated anonymized, cross-linked with docs/87,
+  4 questions answered under premise attack. Objective hierarchy:
+  owner happiness end, inventory/proof means, earning demoted to
+  later phase, learning sub-means; means-promotion already
+  measured (detached gate/media/synthetic cycles). First phase
+  NOT ended: gated by proof 31, extractor 0/48, inventory
+  approximately zero; phase-end criteria proposed as constructed
+  definition, undecided pending owner confirmation, no date
+  promised. Governor bounds cycle cost, not purpose; owner labor
+  not governed (queue 46, overdue 8), owner hours to be priced as
+  cost. Einstein/perfection demoted to bounded asymptote with
+  staged proxies and stops. Proof 31 held. Update, not Evolution.
+
 ## 1.90.0
 - Derivative-to-integral problem statement (docs/87): owner
   problem statement incorporated anonymized, 5 questions answered
