@@ -1,3 +1,17 @@
+## 1.94.0
+- Observer core (docs/91): modules/observer.py consolidates
+  scattered observer mechanisms (metacognition dialogue wrapped,
+  supervisor, premise gate, owner, external AI, future self)
+  into one registry/entry. Unobserved = unmeasured never zero;
+  lag and observation effect explicit; coverage audit discounts
+  same-family correlation; regime-persistence layer test with
+  undecided allowed; vocabulary gaps; observer governor (cost
+  vs decision change, 2 no-change cycles stop). soul_evolution
+  import routed to consolidated path; nothing deleted (distinct
+  failure modes). Premise fates in docs/91: more observers
+  better fallen, layers real fallen, field effect undecided.
+  Soul 81 / vessel 90 / proof 31 held. Update, not Evolution.
+
 ## 1.93.0
 - Skill-sync fixture data (docs/90): XML/JSON under a
   fixtures/ segment is code. Fixture HTML (docs/86) and JS

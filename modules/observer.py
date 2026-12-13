@@ -1,0 +1,258 @@
+"""Observer core (docs/91): one重点核 consolidating scattered
+observer-like mechanisms: metacognition self-dialogue
+(mind_rebuild.self_dialogue, wrapped not duplicated), supervisor
+third-person review, premise gate, owner correction, external AI,
+future self.
+
+Owner scribble substance, generic: self-communication is placing
+an observer inside; observed and unobserved behaviour differ;
+observation changes the target; self-recognition always lags (the
+observer sees the past state); language bounds what the inner
+observer can see (no word = invisible); layer maps from instinct
+to surface are cut surfaces set by resolution, not real layers;
+regime-persistence test: survived regime changes = instinct-near,
+disappeared with a regime = surface. Omniscience is a direction
+name, not an arrival point; effort is evidence of walking.
+
+Hard rules: unobserved = unmeasured, never zero and never
+claimed; observation effect is flagged and estimated, never
+assumed zero; same-family observers are correlated and discounted;
+observer cost is governed: stop when cost exceeds decision change.
+Field effect of observation is unmeasured; this module is
+mechanism, not proof.
+"""
+from __future__ import annotations
+
+PROOF = 0.31
+
+# Observer registry: each observer has resolution, language(s),
+# lag (sees state this far in the past), blind spots, family
+# (for correlated discount), independence from the executor.
+OBSERVERS = {
+    "metacognition": {
+        "role": "seeing eye; questions ego before any claim",
+        "wraps": "modules.mind_rebuild.self_dialogue",
+        "resolution": "claim-level gates",
+        "languages": ["en", "ja"],
+        "lag_seconds": 0,  # same cycle, but sees stated not lived state
+        "blind_spots": ["own-family reasoning", "unstated premises",
+                        "vocabulary gaps"],
+        "family": "self", "independent": False},
+    "supervisor": {
+        "role": "third-person objective review of executor",
+        "wraps": "supervisor cycle procedure (docs/91)",
+        "resolution": "cycle-level truth/form",
+        "languages": ["en", "ja"],
+        "lag_seconds": 3600,
+        "blind_spots": ["same model family", "register-only view"],
+        "family": "self", "independent": False},
+    "premise_gate": {
+        "role": "keyword tripwire against premise violations",
+        "wraps": "modules.premise_gate",
+        "resolution": "text patterns only",
+        "languages": ["en", "ja"],
+        "lag_seconds": 0,
+        "blind_spots": ["paraphrase (blind 27/80)", "semantics"],
+        "family": "rule", "independent": True},
+    "owner": {
+        "role": "correction always wins; human gold labels",
+        "wraps": "owner correction / gold60",
+        "resolution": "judgment-level",
+        "languages": ["ja", "en"],
+        "lag_seconds": None,  # unbounded; owner time is a cost
+        "blind_spots": ["availability", "own past state"],
+        "family": "human", "independent": True},
+    "external_ai": {
+        "role": "different-family opinion and blind sets",
+        "wraps": "competition loop",
+        "resolution": "design/claim-level",
+        "languages": ["en"],
+        "lag_seconds": None,
+        "blind_spots": ["no lived operation", "correlated LLM error"],
+        "family": "external", "independent": True},
+    "future_self": {
+        "role": "backtest: past claims scored against outcomes",
+        "wraps": "holdout/backtest discipline",
+        "resolution": "outcome-level",
+        "languages": ["en", "ja"],
+        "lag_seconds": None,  # outcome delay; resolvable 0/100 so far
+        "blind_spots": ["hindsight", "survivor records"],
+        "family": "self", "independent": False},
+}
+
+
+def observe(target, observer, observed_at, state_at=None,
+            value=None, evidence="", effect_estimate=None):
+    """One observation record. Unobserved state is unmeasured:
+    value None stays None, never 0, never claimed. Lag = how far
+    in the past the seen state is. Observation changes the target:
+    effect flagged, estimate required or explicitly unmeasured."""
+    if observer not in OBSERVERS:
+        raise ValueError(f"unknown observer: {observer}")
+    if value is not None and not evidence:
+        raise ValueError("observed value requires evidence")
+    lag = None
+    if state_at is not None and observed_at is not None:
+        lag = observed_at - state_at
+        if lag < 0:
+            raise ValueError("observer cannot see future state")
+    return {
+        "target": target, "observer": observer,
+        "family": OBSERVERS[observer]["family"],
+        "independent": OBSERVERS[observer]["independent"],
+        "observed_at": observed_at, "state_at": state_at,
+        "lag_seconds": lag,
+        "value": value,
+        "status": "observed" if value is not None else "unmeasured",
+        "evidence": evidence,
+        "observation_effect": {
+            "changes_target": True,
+            "estimate": effect_estimate,
+            "status": ("estimated" if effect_estimate is not None
+                       else "unmeasured")},
+        "claim_allowed": value is not None,
+    }
+
+
+def unobserved(target):
+    """The unobserved state: by definition nobody saw it. It is
+    unmeasured, not zero, not normal, not claimable."""
+    return {"target": target, "status": "unmeasured",
+            "value": None, "claim_allowed": False,
+            "rule": "unobserved != 0; proof requires observation"}
+
+
+def dialogue_gate(claim, evidence="", premise_fate=None,
+                  counterargument="", credibility=None,
+                  cost_risk_time=None, owner_value_ref="",
+                  observers=("metacognition",)):
+    """Self-communication gate, consolidated: wraps
+    mind_rebuild.self_dialogue (single implementation) and adds
+    observer coverage. Missing evidence = hypothesis only."""
+    from modules.mind_rebuild import self_dialogue
+    base = self_dialogue(claim, evidence, premise_fate,
+                         counterargument, credibility,
+                         cost_risk_time, owner_value_ref)
+    cov = coverage([{"claim": claim, "observers": list(observers)}])
+    base["observers"] = list(observers)
+    base["observer_coverage"] = cov
+    if not cov["independent_covered"]:
+        base["status"] = "hypothesis"
+        base["missing"] = base["missing"] + ["independent_observer"]
+        base["passed"] = False
+        base["claim_strength_cap"] = 0.0
+    return base
+
+
+def coverage(items):
+    """Audit: fraction of decisions/claims observed by >=1
+    independent observer. Same-family observers are correlated:
+    N self-family observers count as one correlated vote, never
+    as N independent confirmations."""
+    if not items:
+        return {"items": 0, "independent_covered": 0,
+                "fraction": None, "status": "unmeasured"}
+    covered = 0
+    for it in items:
+        obs = [OBSERVERS[o] for o in it.get("observers", [])
+               if o in OBSERVERS]
+        families = {o["family"] for o in obs if o["independent"]}
+        if families:
+            covered += 1
+    return {"items": len(items), "independent_covered": covered,
+            "fraction": round(covered / len(items), 3),
+            "rule": "same-family = one correlated vote"}
+
+
+# Layer map: instinct -> ... -> surface. Layers are cut surfaces
+# chosen by resolution, not real strata. Classification by
+# regime-persistence test; undecided is a valid result.
+def classify_layer(name, regimes_survived=0, regimes_total=0,
+                   disappeared_with_regime=False):
+    if regimes_total <= 0:
+        return {"name": name, "class": "undecided",
+                "reason": "no regime evidence; unmeasured"}
+    if disappeared_with_regime:
+        cls = "surface"
+    elif regimes_survived >= regimes_total and regimes_total >= 3:
+        cls = "instinct-near"
+    elif regimes_survived == 0:
+        cls = "surface"
+    else:
+        cls = "undecided"
+    return {"name": name, "class": cls,
+            "regimes": f"{regimes_survived}/{regimes_total}",
+            "note": "cut surface at chosen resolution, not a "
+                    "real layer; instinct/culture not separable "
+                    "in full"}
+
+
+def layer_map(resolution="coarse"):
+    """Resolution-dependent cut. Coarse and fine maps of the same
+    territory differ; neither is the territory. Drawing the map
+    changes the terrain (observation effect)."""
+    cuts = {
+        "coarse": ["instinct", "culture", "regime", "surface"],
+        "fine": ["instinct", "affect", "habit", "language",
+                 "identity", "culture", "institution", "regime",
+                 "surface-unit"],
+    }
+    if resolution not in cuts:
+        raise ValueError(f"unknown resolution: {resolution}")
+    return {"resolution": resolution, "cuts": cuts[resolution],
+            "layers_are": "cut surfaces, not real strata",
+            "map_changes_terrain": True}
+
+
+def vocabulary_gaps(needed_terms, known_terms):
+    """Language bounds the inner observer: no word = invisible.
+    Register gaps instead of pretending to see."""
+    gaps = sorted(set(needed_terms) - set(known_terms))
+    return {"gaps": gaps, "invisible_count": len(gaps),
+            "rule": "no word = invisible to inner observer; "
+                    "gap is unmeasured, not absent"}
+
+
+def governor(observer_cost, decision_change_value,
+             cycles_without_change=0):
+    """Observer governor: observation is not free. Stop adding
+    observers/cycles when cost exceeds decision change, or after
+    2 cycles with no decision change (empty-spin stop)."""
+    if cycles_without_change >= 2:
+        return {"action": "stop",
+                "reason": "2 cycles, no decision change"}
+    if decision_change_value is None:
+        return {"action": "measure_first",
+                "reason": "decision change unmeasured; do not "
+                          "claim observer value"}
+    if observer_cost > decision_change_value:
+        return {"action": "stop",
+                "reason": "observation cost exceeds decision "
+                          "change"}
+    return {"action": "continue",
+            "reason": "cost within decision change"}
+
+
+def degrees():
+    return {"soul": 81, "vessel": 90, "proof": 31,
+            "observer_field_effect": "unmeasured",
+            "note": "mechanism consolidated; observation effect, "
+                    "coverage in field, and decision change "
+                    "unmeasured; scores unchanged, claim "
+                    "weakened"}
+
+
+PREMISE_FATES = {
+    "observer improves decisions": "undecided (field unmeasured)",
+    "more observers is better": "fallen (correlated family, cost)",
+    "quantum analogy transfers literally": "fallen (analogy only)",
+    "instinct and surface separable": "fallen in full; regime "
+        "test classifies partially, undecided allowed",
+    "map layers are real": "fallen (cut surfaces)",
+    "self-observation lags": "survived (state_at < observed_at; "
+        "records are past state)",
+    "unobserved state claimable": "fallen (unmeasured by "
+        "definition)",
+    "omniscience is arrival point": "fallen (direction name; "
+        "docs/88 asymptote)",
+}

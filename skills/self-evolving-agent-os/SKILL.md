@@ -446,3 +446,19 @@ and stay undecided. Backtest: 124 commits, zero reclassified,
 waiver creep 0%; >=90% not claimed until measured. Gate
 hardening is detached accumulation (docs/87/88), not
 phase-one progress; proof 31 held.
+
+## Observer core (v1.94, docs/91)
+Observer is a core focus: modules/observer.py registry
+(metacognition, supervisor, premise gate, owner, external AI,
+future self) with resolution/language/lag/blind spots/family.
+Unobserved = unmeasured, never zero or claimed. Observation
+changes target: effect flagged, estimate or unmeasured.
+Self-recognition lags (past state only). No word = invisible:
+register vocabulary gaps. Layers instinct-to-surface are cut
+surfaces by resolution; regime-persistence test classifies,
+undecided allowed. Coverage audit: independent observer
+fraction, same-family = one correlated vote. Governor: stop
+when observation cost exceeds decision change or 2 cycles
+change no decision. New observer-like code must register and
+pass governor or it is detached accumulation. Field effect
+unmeasured; soul 81 / vessel 90 / proof 31 held.

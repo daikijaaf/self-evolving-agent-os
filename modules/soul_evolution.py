@@ -5,7 +5,10 @@ hit rate, self-communication gate pass rate. Aggregates only; private
 bodies never enter. Proxies are labeled proxies and cannot raise the
 soul degree: only owner-returned labels / field outcomes can.
 """
-from mind_rebuild import self_dialogue
+try:  # consolidated observer entry (docs/91); single dialogue impl
+    from modules.mind_rebuild import self_dialogue
+except ImportError:  # running inside modules/ directly
+    from mind_rebuild import self_dialogue
 
 # Measured aggregates 2026-12-12 from pilot register (counts only).
 REGISTER = {"events": 554, "corrections": 13, "thoughts": 322,
