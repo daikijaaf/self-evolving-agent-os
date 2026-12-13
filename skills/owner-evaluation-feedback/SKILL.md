@@ -72,3 +72,12 @@ fallback's score under its name; measured 3/3 refused. Partial
 fallback is a system score: report brain_predictions,
 fallback_rate, and attribution with it, and compare brains only
 at equal attribution.
+
+## Extractor gold-set integrity (v1.105, docs/102)
+Distinct ids do not make distinct observations: refuse a duplicate
+whitespace-normalized gold line under distinct ids (same gold
+inflates n; conflicting gold caps the ceiling arbitrarily) and
+refuse an all-none gold set (recall undefined, exact-match quotable
+as perfect). Class balance is disclosed via gold_class_counts in
+every score, not enforced; real gold is skewed by nature. Measured
+4/4 degenerate shapes refused.

@@ -99,6 +99,8 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
         raise ValueError("gold set must be a non-empty list; "
                          "an empty set scores nothing")
     seen = set()
+    seen_lines = set()
+    class_counts = {k: 0 for k in KINDS}
     for r in rows:
         if not isinstance(r, dict) or not isinstance(r.get("id"), str) \
                 or not r["id"].strip() or not isinstance(r.get("line"), str):
@@ -108,9 +110,23 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
             raise ValueError("duplicate gold id %r; duplicates inflate n"
                              % r["id"])
         seen.add(r["id"])
+        # docs/102: the same line under distinct ids is still one
+        # observation. Whitespace variants are the same line; case and
+        # punctuation are not normalized (undecided, may carry meaning).
+        norm = " ".join(r["line"].split())
+        if norm in seen_lines:
+            raise ValueError("duplicate gold line %r under distinct ids; "
+                             "one observation must not inflate n or carry "
+                             "conflicting gold" % norm)
+        seen_lines.add(norm)
         if r.get("gold") not in KINDS:
             raise ValueError("gold label %r not in KINDS; invalid gold "
                              "must not be silently scored" % (r.get("gold"),))
+        class_counts[r["gold"]] += 1
+    if class_counts["none"] == len(rows):
+        raise ValueError("gold set has no non-none rows; recall is "
+                         "undefined and an exact-match count on all-none "
+                         "gold measures no extraction")
     if gold_hash(rows) != frozen_hash:
         raise ValueError("gold set does not match frozen hash; "
                          "refusing to score a retuned set")
@@ -146,4 +162,7 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
             "attribution": attribution,
             "precision": round(prec, 4) if prec is not None else None,
             "recall": round(rec, 4) if rec is not None else None,
+            # docs/102: class balance is disclosed, not enforced; a
+            # single-class 1.0 must not be quoted as general recall.
+            "gold_class_counts": class_counts,
             "brain_id": brain_id, "frozen_hash": frozen_hash}

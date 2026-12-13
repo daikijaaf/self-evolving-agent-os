@@ -120,5 +120,28 @@ class TestDeclarativeExtractor(unittest.TestCase):
         self.assertEqual((s["brain_predictions"], s["attribution"]),
                          (0, "declarative"))
 
+    def test_duplicate_lines_and_all_none_refused(self):
+        # docs/102: measured before, the same line under distinct ids
+        # scored n=2 precision/recall 1.0 (one observation counted
+        # twice), conflicting gold on one line capped exact at 1/2
+        # arbitrarily, and all-none gold returned exact 2/2 with
+        # precision/recall None, quotable as a perfect score.
+        dup = [{"id": "a", "line": "リスクがある", "gold": "risk"},
+               {"id": "b", "line": " リスクがある ", "gold": "risk"}]
+        conflict = [{"id": "a", "line": "リスクがある", "gold": "risk"},
+                    {"id": "b", "line": "リスクがある", "gold": "none"}]
+        all_none = [{"id": "a", "line": "hello", "gold": "none"},
+                    {"id": "b", "line": "world", "gold": "none"}]
+        for rows in (dup, conflict, all_none):
+            with self.assertRaises(ValueError):
+                score_frozen(rows, gold_hash(rows))
+        # Single-class non-none still scores, but class counts are
+        # disclosed so its 1.0 is not quoted as general recall.
+        rows = [{"id": "a", "line": "リスクがある", "gold": "risk"},
+                {"id": "b", "line": "遅延の恐れがある", "gold": "risk"}]
+        s = score_frozen(rows, gold_hash(rows))
+        self.assertEqual(s["gold_class_counts"]["risk"], 2)
+        self.assertEqual(s["gold_class_counts"]["decision"], 0)
+
 if __name__ == "__main__":
     unittest.main()

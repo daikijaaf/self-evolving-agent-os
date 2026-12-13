@@ -1,3 +1,19 @@
+## 1.105.0
+- Extractor gold-set integrity (docs/102): docs/100/101 left
+  duplicate lines under distinct ids and class balance undecided.
+  Measured: same line twice scored n=2 precision/recall 1.0 (one
+  observation double-counted), conflicting gold on one line capped
+  exact at 1/2 arbitrarily, whitespace variants inflated the same
+  way, and all-none gold returned exact 2/2 with precision/recall
+  None. score_frozen now refuses duplicate whitespace-normalized
+  lines and all-none sets; every score carries gold_class_counts
+  (zeros included) so a single-class 1.0 is not quoted as general
+  recall. Balance disclosed, not enforced. Four shapes 4/4 refused;
+  synthetic set (28 rows, 4/class, 0 duplicates) unchanged. Real
+  recall still unmeasured pending new frozen human gold (owner
+  labeling). Inventory 0, soul 81 / vessel 90 / proof 31 held.
+  Update, not Evolution.
+
 ## 1.104.0
 - Extractor attribution integrity (docs/101): docs/100 required a
   brain to be named; the reverse stayed open. Measured three
