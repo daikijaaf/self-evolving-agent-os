@@ -96,3 +96,34 @@ class TestHistoryBacktest(unittest.TestCase):
         from modules.inventory import history_backtest
         r = history_backtest([])
         self.assertIsNone(r["detached_share_lower_bound"])
+
+
+class TestCycleGovernor(unittest.TestCase):
+    def test_gate_filler_blocked_before_work(self):
+        from modules.inventory import cycle_governor
+        r = cycle_governor({"constant": "user", "owner_minutes": 0})
+        self.assertEqual(r["decision"], "block")
+
+    def test_proof_hole_proposal_allowed(self):
+        from modules.inventory import cycle_governor
+        r = cycle_governor({"constant": "user",
+                            "proof_hole": "detached share prospective",
+                            "owner_minutes": 0})
+        self.assertEqual(r["decision"], "allow")
+        self.assertEqual(r["proof"], 0.31)
+
+    def test_queue_without_why_owner_blocked(self):
+        from modules.inventory import cycle_governor
+        r = cycle_governor({"constant": "user", "inventory_units": 1,
+                            "queue_additions": [{"item": "vague"}]})
+        self.assertEqual(r["decision"], "block")
+
+    def test_two_detached_stop_next_without_hole(self):
+        from modules.inventory import cycle_governor
+        prior = ["accounted", "detached", "detached"]
+        r = cycle_governor({"constant": "user", "inventory_units": 1},
+                           prior)
+        self.assertEqual(r["decision"], "block")
+        r2 = cycle_governor({"constant": "user",
+                             "proof_hole": "named hole"}, prior)
+        self.assertEqual(r2["decision"], "allow")

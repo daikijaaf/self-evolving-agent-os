@@ -1,3 +1,12 @@
+## 1.98.0
+- Pre-work cycle governor (docs/95): cycle_governor blocks a
+  proposed cycle before work when it names no constant, neither
+  an inventory unit nor a proof hole, a queue addition without
+  why_owner, or follows two detached cycles without a named
+  hole. Backtest bounds over 129 subjects: detached lower bound
+  12.4% (last 30: 53.3%), unclassified unmeasured. Same-family
+  proxy, inventory 0, proof 31 held. Update, not Evolution.
+
 ## 1.97.0
 - Detached share backtest (docs/94): history_backtest bounds the
   detached share over all 128 commits (gate-hardening lower bound

@@ -165,3 +165,31 @@ def history_backtest(subjects):
         "inventory_units": 0,  # subjects record no third-party use
         "proof": PROOF,
     }
+
+
+# --- Pre-work cycle governor (docs/95) ---
+# docs/94 decided gate hardening is not a default filler, but
+# cycle_accounting only labels a cycle after the work is done.
+# The governor moves the same rule before work: a proposal naming
+# no constant, or neither an inventory unit nor a proof hole, is
+# blocked, not recorded detached afterwards. Unclassified history
+# stays unmeasured: it neither blocks nor allows by itself.
+def cycle_governor(proposed, prior_statuses=()):
+    """Decide allow/block before a cycle starts.
+
+    proposed: same keys as cycle_accounting. prior_statuses:
+    recent cycle statuses, newest last; two consecutive
+    evidence-free (detached) cycles stop the next one too
+    (empty-spin rule), unless it names a proof hole.
+    Returns {decision: allow|block, reasons, accounting}.
+    """
+    accounting = cycle_accounting(proposed)
+    reasons = list(accounting["problems"])
+    recent = list(prior_statuses)[-2:]
+    if len(recent) == 2 and all(s == "detached" for s in recent) \
+            and not proposed.get("proof_hole"):
+        reasons.append("two evidence-free cycles: stop, "
+                       "next cycle must name a proof hole")
+    return {"decision": "block" if reasons else "allow",
+            "reasons": reasons, "accounting": accounting,
+            "proof": PROOF}

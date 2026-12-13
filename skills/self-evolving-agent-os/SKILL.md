@@ -496,3 +496,13 @@ last 30), proof/problem subjects are accounted upper bound,
 unclassified stays unmeasured. Same-family keyword proxy: never
 inventory, never raises proof 31. Gate hardening is not a default
 cycle filler; it must name an inventory unit or proof hole.
+
+## Pre-work cycle governor (v1.98, docs/95)
+cycle_governor in modules/inventory.py moves the docs/94 rule
+before work: block a proposed cycle naming no constant, neither
+an inventory unit nor a proof hole, a queue addition without
+why_owner, or following two consecutive detached cycles without
+a named proof hole. Naming a hole is necessary, not proof:
+same-family proxy, inventory 0, proof 31 held. Backtest bounds:
+129 subjects, gate-hardening detached lower bound 12.4%
+(last 30: 53.3%), unclassified unmeasured.
