@@ -1,0 +1,123 @@
+"""Integral inventory ledger (docs/92).
+
+Owner problem (docs/87): derivative judgment (situation-indexed
+capacity, stops when the owner stops) must become integral
+inventory (keeps producing without the owner). Record count is
+not inventory: gate-hardening commits accumulated for weeks while
+observed third-party application stayed at zero.
+
+Provisional unit (constructed, owner confirmation pending, so
+counts here never raise proof): one judgment that a non-owner
+applied correctly to a situation different from its origin,
+verified by a family independent of both author and applier.
+
+Hard rules:
+- No named integration constant (user P00 > Revenue P0 >
+  transaction P1) means detached accumulation, capped, never
+  phase progress.
+- Same-family application is a correlated observer (docs/91),
+  discounted to record-only, not inventory.
+- Author- or applier-judged correctness is circular: record-only.
+- Owner time is a cost to reduce, not an input: unrecorded owner
+  minutes are unmeasured (None), never zero.
+- A cycle that names neither an inventory unit nor a proof hole
+  is detached, however much it produced.
+"""
+from __future__ import annotations
+
+CONSTANTS = ("user", "Revenue", "transaction")  # P00 > P0 > P1
+PROOF = 0.31  # held; provisional unit cannot raise it
+
+
+def classify_application(entry):
+    """Classify one claimed application of a recorded judgment.
+
+    entry keys: judgment_id, constant, author_family,
+    applier_family, verifier_family, origin_situation,
+    applied_situation, outcome (correct|incorrect|unknown).
+    Returns {status: inventory|record_only|detached, reasons}.
+    """
+    reasons = []
+    if entry.get("constant") not in CONSTANTS:
+        return {"status": "detached",
+                "reasons": ["no integration constant named"]}
+    if not entry.get("applier_family") or \
+            entry["applier_family"] == "owner":
+        reasons.append("applier is owner or unnamed")
+    if entry.get("applier_family") == entry.get("author_family"):
+        reasons.append("same-family application (correlated)")
+    verifier = entry.get("verifier_family")
+    if not verifier or verifier in (entry.get("author_family"),
+                                     entry.get("applier_family")):
+        reasons.append("correctness not independently verified")
+    if not entry.get("applied_situation") or \
+            entry["applied_situation"] == entry.get("origin_situation"):
+        reasons.append("not applied outside origin situation")
+    if entry.get("outcome") != "correct":
+        reasons.append("outcome not observed correct")
+    if reasons:
+        return {"status": "record_only", "reasons": reasons}
+    return {"status": "inventory", "reasons": []}
+
+
+def ledger_summary(entries):
+    """Aggregate applications; unmeasured stays None, never 0."""
+    counts = {"inventory": 0, "record_only": 0, "detached": 0}
+    by_constant = {c: 0 for c in CONSTANTS}
+    owner_minutes = []
+    saved_minutes = []
+    for e in entries:
+        result = classify_application(e)
+        counts[result["status"]] += 1
+        if result["status"] == "inventory":
+            by_constant[e["constant"]] += 1
+        if e.get("owner_minutes") is not None:
+            owner_minutes.append(e["owner_minutes"])
+        if e.get("owner_minutes_saved_measured") is not None:
+            saved_minutes.append(e["owner_minutes_saved_measured"])
+    total = len(entries)
+    return {
+        "entries": total,
+        **counts,
+        "inventory_by_constant": by_constant,
+        "detached_share": (counts["detached"] / total) if total else None,
+        # None = unmeasured, not zero (docs/91).
+        "owner_minutes_total": sum(owner_minutes) if owner_minutes else None,
+        "owner_minutes_saved_measured":
+            sum(saved_minutes) if saved_minutes else None,
+        "unit_status": "constructed, owner confirmation pending",
+        "proof": PROOF,
+    }
+
+
+def cycle_accounting(cycle):
+    """Account one evolution cycle against docs/87/88.
+
+    cycle keys: constant, inventory_units (int), proof_hole (str),
+    owner_minutes, queue_additions [{item, why_owner}].
+    A cycle naming no constant, or neither inventory nor a proof
+    hole, is detached. Queue additions without why_owner are
+    rejected: owner time is priced, the governor applies to the
+    owner's labor too.
+    """
+    problems = []
+    if cycle.get("constant") not in CONSTANTS:
+        problems.append("no integration constant named")
+    if not cycle.get("inventory_units") and not cycle.get("proof_hole"):
+        problems.append("names neither inventory unit nor proof hole")
+    rejected_queue = [q.get("item") for q in cycle.get("queue_additions", [])
+                      if not q.get("why_owner")]
+    if rejected_queue:
+        problems.append("queue additions without why_owner: "
+                        + ", ".join(str(i) for i in rejected_queue))
+    return {
+        "status": "detached" if problems else "accounted",
+        "problems": problems,
+        "constant": cycle.get("constant"),
+        "inventory_units": cycle.get("inventory_units") or 0,
+        "proof_hole": cycle.get("proof_hole"),
+        # Unrecorded owner time is unmeasured, never zero.
+        "owner_minutes": cycle.get("owner_minutes"),
+        "owner_time_measured": cycle.get("owner_minutes") is not None,
+        "rejected_queue": rejected_queue,
+    }

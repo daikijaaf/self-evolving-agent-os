@@ -462,3 +462,15 @@ when observation cost exceeds decision change or 2 cycles
 change no decision. New observer-like code must register and
 pass governor or it is detached accumulation. Field effect
 unmeasured; soul 81 / vessel 90 / proof 31 held.
+
+## Integral inventory ledger (v1.95, docs/92)
+Record count is not inventory (126 commits, 0 recorded
+third-party applications). modules/inventory.py: an application
+counts as inventory only with a named constant
+(user/Revenue/transaction), non-owner different-family applier,
+independent verifier, new situation, observed correct; no
+constant = detached, else record_only. cycle_accounting marks
+cycles naming neither inventory unit nor proof hole detached
+and rejects queue additions without why_owner. Owner minutes
+unrecorded = None (unmeasured), never zero. Unit constructed,
+owner confirmation pending; proof 31 held.

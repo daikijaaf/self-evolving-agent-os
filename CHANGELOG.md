@@ -1,3 +1,16 @@
+## 1.95.0
+- Integral inventory ledger (docs/92): modules/inventory.py
+  measures accumulation instead of counting records. Inventory
+  only on third-party, different-family, independently verified
+  correct application outside origin situation with a named
+  constant; no constant = detached, same-family/circular =
+  record_only. cycle_accounting rejects queue additions without
+  why_owner; unrecorded owner minutes are None, never zero.
+  Backtest on own history: 126 commits, 0 recorded third-party
+  applications, inventory 0 measured under the provisional
+  (constructed, owner-confirmation-pending) unit. Soul 81 /
+  vessel 90 / proof 31 held. Update, not Evolution.
+
 ## 1.94.0
 - Observer core (docs/91): modules/observer.py consolidates
   scattered observer mechanisms (metacognition dialogue wrapped,
