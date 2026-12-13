@@ -1,3 +1,20 @@
+## 1.101.0
+- Parallel evidence intake and core migration direction (docs/98):
+  framework pilot 480 executions / 960 judgments (full 60.0%, best
+  comparator 52.5%, judge agreement 56.0% kappa 0.21, record-only
+  20.7%, main-test n provisionally 288-348, spend $7.95); extractor
+  0/48 root cause is definition mismatch (marker type vs declarative
+  gold); safety blind v4 42/80 with danger miss 95% measured as
+  gate-scope mismatch, scope undecided; unknown-task set of 20
+  verified and refrozen; external capability scores 20 and 25 of
+  100, soul/vessel degrees unsupported; synthetic-only GPU route
+  measured (heldout 93.4% to 100.0%); four-family parallel judging
+  960 in about 20 minutes, position degeneration measured and
+  removed by split-and-reshuffle. Core migration direction recorded:
+  OS code as core, replaceable model brains, small cloud server
+  candidate, personal machine excluded, user cap 10. Inventory 0,
+  soul 81 / vessel 90 / proof 31 held. Update, not Evolution.
+
 ## 1.100.0
 - Post-cycle closure audit (docs/97): closure_audit checks a finished
   cycle against its pre-registered measurement/falsifier (closed /
