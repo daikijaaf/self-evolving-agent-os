@@ -1,3 +1,16 @@
+## 1.111.0
+- Judge-agreement integrity (docs/108): human_gold.agreement claimed
+  kappa 1.0 on four degenerate shapes, measured: duplicate ids
+  (last-wins overwrite), labels outside KINDS (chance term spans
+  KINDS only), single-class shared set (pe == 1 reported as perfect
+  instead of undefined), and a 1-of-100 cherry-picked overlap with
+  no coverage counts. Now duplicates and invalid labels are refused,
+  pe == 1 reports kappa None, and a_only/b_only coverage is always
+  returned. Different parent hole from the extractor run capped in
+  docs/107; judge agreement (56.0%, kappa 0.21, docs/98) stays
+  undecided, degrees held soul 81 / vessel 90 / proof 31. Update,
+  not Evolution.
+
 ## 1.110.0
 - Parent sub-hole cap (docs/107): seven extractor sub-hole cycles
   (docs/100-106) each closed its sub-hole while the parent, real

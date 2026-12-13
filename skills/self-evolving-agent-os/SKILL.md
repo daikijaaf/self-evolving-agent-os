@@ -542,3 +542,15 @@ Threshold 3 is constructed, not measured optimal; omitting or
 renaming parent_hole still evades and stays undecided, not
 claimed covered. Replay: 7/7 allow before, 3 allow + 4 block
 after. Proof 31 held; Update, not Evolution.
+
+## Judge-agreement integrity (v1.111, docs/108)
+human_gold.agreement claimed kappa 1.0 on four degenerate shapes:
+duplicate ids (last-wins), labels outside KINDS (the chance term
+spans KINDS only, so invalid labels inflate kappa), a single-class
+shared set (pe == 1 is undefined, not perfect), and a cherry-picked
+1-of-100 overlap with no coverage shown. Duplicates and invalid
+labels now raise; pe == 1 reports cohens_kappa None; a_only/b_only
+coverage counts are always returned. Same-file-vs-itself identity
+cannot be detected without rater ids and stays undecided; judge
+agreement itself (docs/98) remains unmeasured at scale. Proof 31
+held; Update, not Evolution.

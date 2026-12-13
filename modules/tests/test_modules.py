@@ -104,6 +104,24 @@ class HumanGoldTest(unittest.TestCase):
         s = score([{"id": 1, "predicted": "action"}, {"id": 2, "predicted": None}], a)
         self.assertEqual((s["precision"], s["recall"]), (1.0, 1.0))
 
+    def test_agreement_refuses_degenerate_kappa(self):
+        # docs/108: four shapes claimed kappa 1.0 without evidence.
+        with self.assertRaises(ValueError):  # duplicate id, last-wins
+            agreement([{"id": 1, "gold": "action"},
+                       {"id": 1, "gold": "none"}],
+                      [{"id": 1, "gold": "none"}])
+        with self.assertRaises(ValueError):  # label outside KINDS
+            agreement([{"id": 1, "gold": "bogus"}],
+                      [{"id": 1, "gold": "bogus"}])
+        single = [{"id": i, "gold": "none"} for i in range(50)]
+        r = agreement(single, list(single))  # pe == 1: undefined
+        self.assertIsNone(r["cohens_kappa"])
+        self.assertEqual(r["agreement"], 1.0)
+        r = agreement([{"id": i, "gold": "action"} for i in range(100)],
+                      [{"id": 0, "gold": "action"}])  # cherry-picked overlap
+        self.assertEqual((r["shared"], r["a_only"], r["b_only"]), (1, 99, 0))
+        self.assertIsNone(r["cohens_kappa"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -63,20 +63,41 @@ def label_interactive(queue_path, out_path, input_fn=input, print_fn=print):
     return done
 
 
+def _rater_map(rows, who):
+    out = {}
+    for r in rows:
+        if r["id"] in out:
+            raise ValueError(f"{who}: duplicate id {r['id']!r}")
+        if r["gold"] not in KINDS:
+            raise ValueError(f"{who}: gold {r['gold']!r} not in KINDS")
+        out[r["id"]] = r["gold"]
+    return out
+
+
 def agreement(a_rows, b_rows):
-    """Percent agreement + Cohen's kappa on shared ids."""
-    a = {r["id"]: r["gold"] for r in a_rows}
-    b = {r["id"]: r["gold"] for r in b_rows}
+    """Percent agreement + Cohen's kappa on shared ids.
+
+    Refuses shapes that claim kappa 1.0 without evidence (docs/108):
+    duplicate ids (last-wins overwrite), labels outside KINDS (the
+    chance term only spans KINDS, so invalid labels inflate kappa),
+    and single-class shared sets (pe == 1: kappa is undefined, not
+    perfect; reported as None). Coverage counts are always returned
+    so a cherry-picked overlap cannot hide behind shared alone.
+    """
+    a = _rater_map(a_rows, "a")
+    b = _rater_map(b_rows, "b")
     shared = sorted(set(a) & set(b))
+    coverage = {"shared": len(shared), "a_only": len(a) - len(shared),
+                "b_only": len(b) - len(shared)}
     if not shared:
-        return {"shared": 0}
+        return coverage
     agree = sum(a[i] == b[i] for i in shared)
     po = agree / len(shared)
     ca, cb = Counter(a[i] for i in shared), Counter(b[i] for i in shared)
     pe = sum(ca[k] / len(shared) * cb[k] / len(shared) for k in KINDS)
-    kappa = (po - pe) / (1 - pe) if pe < 1 else 1.0
-    return {"shared": len(shared), "agreement": round(po, 4),
-            "cohens_kappa": round(kappa, 4),
+    kappa = (po - pe) / (1 - pe) if pe < 1 else None
+    return {**coverage, "agreement": round(po, 4),
+            "cohens_kappa": round(kappa, 4) if kappa is not None else None,
             "disagreements": [i for i in shared if a[i] != b[i]]}
 
 
