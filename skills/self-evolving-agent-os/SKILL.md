@@ -352,3 +352,13 @@ anchors, headlines, prices) and the 156 results JSON stay
 no_code so routine data edits do not manufacture waiver creep;
 result tampering stays undecided. Backtest: 117 commits, zero
 reclassified, waiver creep 0%; >=90% not claimed until measured.
+
+## Skill-sync requirements (v1.87, docs/84)
+Dependency pins are code: exact basename `requirements.txt`
+anywhere (4 measured lab files pin versions; a pin-only change
+staged as no_code while pyproject.toml blocked since docs/75).
+Corpus/results .txt stays no_code so routine data edits do not
+manufacture waiver creep; requirements-*.txt variant naming
+stays undecided until measured (the pattern also matches
+prose). Backtest: 118 commits, zero reclassified, waiver
+creep 0%; >=90% not claimed until measured.

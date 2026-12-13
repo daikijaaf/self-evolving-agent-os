@@ -259,6 +259,17 @@ def _is_code_file(f):
                 "compose.yml", "compose.yaml") \
             or base.startswith("dockerfile."):
         return True
+    # Dependency pins are the same class (docs/84): pyproject
+    # counted since docs/75 but requirements.txt did not, so a
+    # pin-only change in any of the 4 measured lab files staged
+    # as no_code. Basename-scoped, not .txt-wide: 39 .txt files
+    # are mostly corpus/results, and gating those manufactures
+    # waiver creep. Exact basename only: a requirements-*.txt
+    # variant pattern also matches prose (requirements-notes.txt)
+    # and no variant file exists in this repo; variant naming
+    # stays undecided until measured.
+    if base == "requirements.txt":
+        return True
     if lf.endswith((".service", ".timer", ".plist")):
         return True
     if f.startswith("starter/deploy/") and not lf.endswith(".md"):

@@ -343,8 +343,23 @@ def test_skill_sync_example_gold_inputs_are_code():
               "examples/rag-eval-lab/data/LABELING.md"]:
         assert skill_sync_gate([f])["status"] == "no_code", f
 
+def test_skill_sync_requirements_are_code():
+    # docs/84: dependency pins decide what runs, same class as
+    # pyproject.toml (docs/75); a pin-only change must sync or
+    # waive. Corpus/results .txt stays no_code.
+    for f in ["examples/browser-agent-lab/requirements.txt",
+              "examples/autonomous-baseline-agent/requirements.txt",
+              "starter/requirements.txt"]:
+        assert skill_sync_gate([f])["status"] == "blocked", f
+    for f in ["examples/multi-agent-langgraph-lab/corpus/agents.txt",
+              "examples/agent-ready-jp-lab/results/optimization-pack/llms.txt",
+              "docs/requirements-notes.txt"]:
+        assert skill_sync_gate([f])["status"] == "no_code", f
+
 class T13(unittest.TestCase):
     test_skill_sync_eval_inputs_are_code = staticmethod(
         test_skill_sync_eval_inputs_are_code)
     test_skill_sync_example_gold_inputs_are_code = staticmethod(
         test_skill_sync_example_gold_inputs_are_code)
+    test_skill_sync_requirements_are_code = staticmethod(
+        test_skill_sync_requirements_are_code)

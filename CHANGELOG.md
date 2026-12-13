@@ -1,3 +1,11 @@
+## 1.87.0
+- Skill-sync requirements (docs/84): exact basename
+  requirements.txt is code; the 4 measured lab files pin
+  dependencies and a pin-only change must sync skills or
+  carry a visible waiver, while corpus/results .txt stays
+  no_code. Backtest all 118 commits: zero reclassified,
+  waiver creep 0%. Proof 31 held.
+
 ## 1.86.0
 - Skill-sync example gold inputs (docs/83): examples/ JSON/JSONL
   under eval/ or gold/, or basename starting gold, is code;
