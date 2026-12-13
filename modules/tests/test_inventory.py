@@ -198,3 +198,42 @@ class TestClosureAudit(unittest.TestCase):
         changed = {**self.P, "proof_measurement": "count y instead"}
         self.assertEqual(
             cycle_governor(changed, (), [audit])["decision"], "allow")
+
+
+class TestParentSubholeCap(unittest.TestCase):
+    # docs/107: seven extractor sub-hole cycles (docs/100-106) each
+    # closed its sub-hole while the parent stayed unmeasured.
+    PARENT = "real extractor recall on new frozen human gold"
+
+    def _prop(self, i, **kw):
+        return {"constant": "user", "proof_hole": "subhole %d" % i,
+                "parent_hole": self.PARENT,
+                "proof_measurement": "shapes refused",
+                "proof_falsifier": "shapes still score", **kw}
+
+    def test_fourth_subhole_blocked_parent_closing_allowed(self):
+        from modules.inventory import closure_audit, cycle_governor
+        audits, decisions = [], []
+        for i in range(7):
+            prop = self._prop(i)
+            decisions.append(cycle_governor(prop, (), audits)["decision"])
+            audits.append(closure_audit(
+                prop, {"measurement_result": "refused",
+                       "falsifier_triggered": False}))
+        self.assertEqual(decisions, ["allow"] * 3 + ["block"] * 4)
+        self.assertEqual(cycle_governor(
+            self._prop(9, closes_parent=True), (), audits)["decision"],
+            "allow")
+        self.assertEqual(cycle_governor(
+            self._prop(9, parent_hole="another parent"), (),
+            audits)["decision"], "allow")
+
+    def test_parent_closure_reopens_subholes(self):
+        from modules.inventory import closure_audit, cycle_governor
+        audits = [closure_audit(
+            self._prop(i), {"measurement_result": "refused",
+                            "falsifier_triggered": False,
+                            "parent_closed": i == 2})
+            for i in range(3)]
+        self.assertEqual(cycle_governor(self._prop(3), (),
+                                        audits)["decision"], "allow")

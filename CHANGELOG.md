@@ -1,3 +1,15 @@
+## 1.110.0
+- Parent sub-hole cap (docs/107): seven extractor sub-hole cycles
+  (docs/100-106) each closed its sub-hole while the parent, real
+  recall on new frozen human gold, stayed unmeasured; exact-string
+  repeat blocking (docs/97) allowed 7/7. cycle_governor now caps
+  sub-holes per declared parent at 3 prior audits without recorded
+  parent closure; closes_parent or a different hole still allows.
+  Replay after: 3 allow, 4 block. Threshold constructed; parent
+  omission evasion undecided. Backtest 141 commits: detached lower
+  bound 11.3%, accounted upper bound 31.2%, inventory 0, soul 81 /
+  vessel 90 / proof 31 held. Update, not Evolution.
+
 ## 1.109.0
 - Extractor invisible-format duplicate (docs/106): the docs/105
   competition idea, run. Measured: same risk line plus ZWSP, word

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 CONSTANTS = ("user", "Revenue", "transaction")  # P00 > P0 > P1
 PROOF = 0.31  # held; provisional unit cannot raise it
+PARENT_SUBHOLE_CAP = 3  # docs/107, constructed threshold
 
 
 def classify_application(entry):
@@ -223,6 +224,30 @@ def cycle_governor(proposed, prior_statuses=(), prior_audits=()):
                                "identical commitment: change the "
                                "measurement or falsifier")
             break
+    # docs/107: sub-hole decomposition evades the exact-string rule
+    # above. Measured: seven consecutive extractor sub-hole cycles
+    # (docs/100-106) each closed its own sub-hole while the parent
+    # hole, real recall on new frozen human gold, stayed unmeasured
+    # and inventory stayed 0. A parent hole therefore caps its
+    # sub-holes: after PARENT_SUBHOLE_CAP prior audits under the
+    # same parent with no parent closure recorded, the next cycle
+    # under that parent must measure/close the parent itself
+    # (closes_parent=True) or move to a different hole. The cap is
+    # constructed, not measured optimal; parent identity is
+    # self-declared, so omitting parent_hole remains an open
+    # evasion (undecided, not silently claimed covered).
+    parent = (proposed.get("parent_hole") or "").strip().lower() \
+        if isinstance(proposed.get("parent_hole"), str) else ""
+    if parent and proposed.get("closes_parent") is not True:
+        same_parent = [a for a in prior_audits
+                       if isinstance(a.get("parent_hole"), str)
+                       and a["parent_hole"].strip().lower() == parent]
+        if len(same_parent) >= PARENT_SUBHOLE_CAP and not any(
+                a.get("parent_closed") is True for a in same_parent):
+            reasons.append(
+                "%d sub-hole cycles under parent %r with parent "
+                "still unclosed: measure the parent or change hole"
+                % (len(same_parent), parent))
     recent = list(prior_statuses)[-2:]
     if len(recent) == 2 and all(s == "detached" for s in recent) \
             and not proposed.get("proof_hole"):
@@ -250,6 +275,9 @@ def closure_audit(proposed, outcome=None):
     accounting = cycle_accounting(proposed or {})
     hole = accounting["proof_hole"]
     base = {"proof_hole": hole, "proof": PROOF,
+            "parent_hole": (proposed or {}).get("parent_hole"),
+            "parent_closed": bool((outcome or {}).get("parent_closed")
+                                  is True),
             "measurement": (proposed or {}).get("proof_measurement"),
             "falsifier": (proposed or {}).get("proof_falsifier")}
     if accounting["status"] != "accounted" or not hole:

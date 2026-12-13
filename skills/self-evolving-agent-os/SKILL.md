@@ -528,3 +528,17 @@ unclosed hole, or a falsified hole under the identical commitment;
 a changed measurement/falsifier is a new commitment. Self-reported
 closure is same-family proxy: never raises proof, never counts
 inventory. Proof 31 held; Update, not Evolution.
+
+## Parent sub-hole cap (v1.110, docs/107)
+Sub-hole decomposition evades the docs/97 exact-string repeat
+rule: seven extractor sub-hole cycles (docs/100-106) each closed
+its sub-hole while the parent, real recall on new frozen human
+gold, stayed unmeasured and inventory stayed 0. cycle_governor
+now caps sub-holes per declared parent_hole at 3 prior audits
+with no recorded parent closure; the next cycle under that
+parent must set closes_parent=True (measure the parent) or
+change hole. closure_audit carries parent_hole/parent_closed.
+Threshold 3 is constructed, not measured optimal; omitting or
+renaming parent_hole still evades and stays undecided, not
+claimed covered. Replay: 7/7 allow before, 3 allow + 4 block
+after. Proof 31 held; Update, not Evolution.
