@@ -1,4 +1,4 @@
-import json, os, unittest
+import json, os, unicodedata, unittest
 from modules.declarative_extractor import (extract, extract_declarative,
                                            gold_hash, score_frozen)
 
@@ -174,6 +174,23 @@ class TestDeclarativeExtractor(unittest.TestCase):
                          "gold": "risk"}]
                 with self.assertRaises(ValueError):
                     score_frozen(rows, gold_hash(rows))
+
+    def test_canonically_equivalent_gold_line_refused(self):
+        # docs/105: measured before, the same risk line in NFC and
+        # NFD under distinct ids scored n=2, exact 2/2. Canonical
+        # equivalence is the same text in different bytes.
+        line = "遅延の恐れがある"
+        rows = [{"id": "a", "line": line, "gold": "risk"},
+                {"id": "b", "line": unicodedata.normalize("NFD", line),
+                 "gold": "risk"}]
+        self.assertNotEqual(rows[0]["line"], rows[1]["line"])
+        with self.assertRaises(ValueError):
+            score_frozen(rows, gold_hash(rows))
+        # Compatibility forms are not merged: fullwidth vs ascii
+        # stays a distinct line (undecided, may carry meaning).
+        rows = [{"id": "a", "line": "リスクＡがある", "gold": "risk"},
+                {"id": "b", "line": "リスクAがある", "gold": "risk"}]
+        self.assertEqual(score_frozen(rows, gold_hash(rows))["n"], 2)
 
 if __name__ == "__main__":
     unittest.main()

@@ -99,3 +99,13 @@ whitespace-only gold lines whatever the label; degenerate shapes
 produce no score rather than a caveated one. Punctuation-only
 lines stay undecided, a labeling decision, not a structural
 guarantee.
+
+## Extractor canonical duplicate (v1.108, docs/105)
+Canonically equivalent gold lines (NFC vs NFD) are one observation
+in different bytes: measured, the same risk line in both forms
+scored n=2, exact 2/2. Duplicate-line refusal NFC-normalizes before
+comparing. Compatibility forms (NFKC, fullwidth vs ascii) and
+zero-width insertions are not merged: they may carry meaning, and
+the measured zero-width variant deflated recall rather than
+inflating n. Encoding robustness is a runtime property, never a
+reason to count one labeled text twice.

@@ -20,7 +20,7 @@ the real proof hole stays open until scored once on new frozen
 human gold. Unmeasured stays unmeasured, never zero-claimed.
 """
 from __future__ import annotations
-import hashlib, json, re
+import hashlib, json, re, unicodedata
 
 KINDS = ("action", "decision", "question", "risk", "commitment",
          "watchlist", "none")
@@ -122,7 +122,12 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
         # docs/102: the same line under distinct ids is still one
         # observation. Whitespace variants are the same line; case and
         # punctuation are not normalized (undecided, may carry meaning).
-        norm = " ".join(r["line"].split())
+        # docs/105: canonically equivalent lines (NFC vs NFD) are the
+        # same text in different bytes; measured, one risk line in
+        # both forms scored n=2 exact 2/2. NFC only: compatibility
+        # forms (NFKC) and zero-width insertions can carry meaning
+        # and stay undecided, not silently merged.
+        norm = " ".join(unicodedata.normalize("NFC", r["line"]).split())
         if norm in seen_lines:
             raise ValueError("duplicate gold line %r under distinct ids; "
                              "one observation must not inflate n or carry "

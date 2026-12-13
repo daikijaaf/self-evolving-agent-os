@@ -1,3 +1,16 @@
+## 1.108.0
+- Extractor canonical duplicate (docs/105): the docs/104 competition
+  idea, run. Measured: one risk line in NFC plus the same line in
+  NFD under distinct ids scored n=2, exact 2/2, precision/recall
+  1.0; one observation counted twice in different bytes.
+  score_frozen duplicate comparison now NFC-normalizes first.
+  NFKC compatibility folding and zero-width insertions stay
+  undecided (may carry meaning; measured zero-width variant
+  deflated recall to 0.5, a different shape). 14 module tests
+  pass, synthetic set unchanged. Real recall still unmeasured
+  pending new frozen human gold (owner labeling). Inventory 0,
+  soul 81 / vessel 90 / proof 31 held. Update, not Evolution.
+
 ## 1.107.0
 - Extractor blank gold line (docs/104): docs/102 refused duplicate
   and all-none gold, but a single blank row passed. Measured: one
