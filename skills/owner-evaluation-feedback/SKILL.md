@@ -81,3 +81,11 @@ refuse an all-none gold set (recall undefined, exact-match quotable
 as perfect). Class balance is disclosed via gold_class_counts in
 every score, not enforced; real gold is skewed by nature. Measured
 4/4 degenerate shapes refused.
+
+## Extractor per-class recall (v1.106, docs/103)
+Aggregate recall over skewed gold hides dead classes (measured:
+recall 0.9 with decision 0/1). Every extractor score carries
+per_class_recall for all KINDS as {gold, correct, recall}, with
+recall None for an absent class (unmeasured, never 0 or 1). Quote
+per-class rates only with their denominators; no macro average and
+no per-class floor until real human gold exists.

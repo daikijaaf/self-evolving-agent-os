@@ -1,3 +1,16 @@
+## 1.106.0
+- Extractor per-class recall (docs/103): the docs/102 competition
+  idea, run. Measured: 9/9 risk correct plus 1/1 decision missed
+  scored aggregate recall 0.9 with nothing showing decision was
+  0/1; class counts give denominators, not correct counts. Every
+  score now carries per_class_recall for all KINDS as {gold,
+  correct, recall}, absent class recall None (unmeasured, never 0
+  or 1); no macro average, no per-class floor before human gold.
+  Synthetic set (28 rows) aggregate unchanged, per-class 1.0 at
+  gold=4 each; 12 module tests pass. Real recall still unmeasured
+  pending new frozen human gold (owner labeling). Inventory 0,
+  soul 81 / vessel 90 / proof 31 held. Update, not Evolution.
+
 ## 1.105.0
 - Extractor gold-set integrity (docs/102): docs/100/101 left
   duplicate lines under distinct ids and class balance undecided.

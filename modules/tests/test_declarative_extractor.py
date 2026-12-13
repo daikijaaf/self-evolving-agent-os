@@ -143,5 +143,24 @@ class TestDeclarativeExtractor(unittest.TestCase):
         self.assertEqual(s["gold_class_counts"]["risk"], 2)
         self.assertEqual(s["gold_class_counts"]["decision"], 0)
 
+    def test_per_class_recall_exposes_dead_class(self):
+        # docs/103: measured before, 9/9 risk + 0/1 decision scored
+        # aggregate recall 0.9 with nothing showing decision was
+        # dead. Per-class recall carries denominators; absent
+        # classes are None (unmeasured), not 0 or 1.
+        rows = [{"id": "r%d" % i, "line": "リスク%dがある" % i,
+                 "gold": "risk"} for i in range(9)]
+        rows.append({"id": "d0",
+                     "line": "The board settled the matter yesterday.",
+                     "gold": "decision"})
+        s = score_frozen(rows, gold_hash(rows))
+        self.assertEqual(s["recall"], 0.9)
+        self.assertEqual(s["per_class_recall"]["risk"],
+                         {"gold": 9, "correct": 9, "recall": 1.0})
+        self.assertEqual(s["per_class_recall"]["decision"],
+                         {"gold": 1, "correct": 0, "recall": 0.0})
+        self.assertEqual(s["per_class_recall"]["action"],
+                         {"gold": 0, "correct": 0, "recall": None})
+
 if __name__ == "__main__":
     unittest.main()

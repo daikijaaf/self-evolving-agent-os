@@ -131,11 +131,13 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
         raise ValueError("gold set does not match frozen hash; "
                          "refusing to score a retuned set")
     tp = fp = fn = exact = fallbacks = 0
+    per_class_correct = {k: 0 for k in KINDS}
     for r in rows:
         res = extract(r["line"], brain=brain, brain_id=brain_id)
         p, g = res["kind"], r["gold"]
         fallbacks += res["source"].startswith("brain_fallback")
         exact += p == g
+        per_class_correct[g] += p == g
         if g != "none" and p == g:
             tp += 1
         elif p != "none" and p != g:
@@ -165,4 +167,15 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
             # docs/102: class balance is disclosed, not enforced; a
             # single-class 1.0 must not be quoted as general recall.
             "gold_class_counts": class_counts,
+            # docs/103: aggregate recall over a skewed set hides a
+            # dead class (measured: recall 0.9 with decision 0/1).
+            # Per-class recall carries its denominator; an absent
+            # class is None (unmeasured), never 0 or 1.
+            "per_class_recall": {
+                k: {"gold": class_counts[k],
+                    "correct": per_class_correct[k],
+                    "recall": (round(per_class_correct[k]
+                                     / class_counts[k], 4)
+                               if class_counts[k] else None)}
+                for k in KINDS},
             "brain_id": brain_id, "frozen_hash": frozen_hash}
