@@ -102,5 +102,35 @@ class TestObserver(unittest.TestCase):
                          "unmeasured")
         self.assertTrue(PREMISE_FATES)
 
+    def test_invalid_numbers_not_claimed(self):
+        # docs/110: NaN/inf/bool/whitespace must not become
+        # claim_allowed, governor continue, or instinct-near.
+        for kw in (dict(value=1, evidence="   "),
+                   dict(value=float("nan"), evidence="e"),
+                   dict(value=float("inf"), evidence="e"),
+                   dict(value=1, evidence="e",
+                        effect_estimate=float("nan"))):
+            with self.assertRaises(ValueError):
+                observe("t", "owner", observed_at=10,
+                        state_at=9, **kw)
+        with self.assertRaises(ValueError):
+            observe("t", "owner", observed_at=True,
+                    state_at=False, value=1, evidence="e")
+        # non-numeric observed values stay legitimate
+        self.assertTrue(observe(
+            "t", "owner", observed_at=10, state_at=9,
+            value="high", evidence="log")["claim_allowed"])
+        for args, kw in (((float("nan"), 1), {}),
+                         ((1, float("nan")), {}),
+                         ((-100, 1), {}),
+                         ((1, float("inf")), {}),
+                         ((0, 1), {"cycles_without_change": "99"})):
+            self.assertEqual(governor(*args, **kw)["action"],
+                             "measure_first")
+        self.assertEqual(classify_layer("x", 5, 3)["class"],
+                         "undecided")
+        self.assertEqual(classify_layer("x", -1, 3)["class"],
+                         "undecided")
+
 if __name__ == "__main__":
     unittest.main()

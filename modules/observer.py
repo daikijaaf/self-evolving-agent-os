@@ -23,11 +23,21 @@ mechanism, not proof.
 """
 from __future__ import annotations
 
+import math
+
 PROOF = 0.31
 
 # Observer registry: each observer has resolution, language(s),
 # lag (sees state this far in the past), blind spots, family
 # (for correlated discount), independence from the executor.
+
+def _finite_number(x):
+    """True only for a real finite number. bool is not a
+    measurement; NaN/inf compare False against every bound, so
+    unchecked they slip past cost and lag gates as 'within'."""
+    return (isinstance(x, (int, float))
+            and not isinstance(x, bool) and math.isfinite(x))
+
 OBSERVERS = {
     "metacognition": {
         "role": "seeing eye; questions ego before any claim",
@@ -89,8 +99,19 @@ def observe(target, observer, observed_at, state_at=None,
     effect flagged, estimate required or explicitly unmeasured."""
     if observer not in OBSERVERS:
         raise ValueError(f"unknown observer: {observer}")
-    if value is not None and not evidence:
+    if value is not None and not (isinstance(evidence, str)
+                                  and evidence.strip()):
         raise ValueError("observed value requires evidence")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("observed value must be finite; "
+                         "NaN/inf is unmeasured, not observed")
+    if (effect_estimate is not None
+            and not _finite_number(effect_estimate)):
+        raise ValueError("effect estimate must be a finite "
+                         "number or None (unmeasured)")
+    for ts in (observed_at, state_at):
+        if ts is not None and not _finite_number(ts):
+            raise ValueError("timestamps must be finite numbers")
     lag = None
     if state_at is not None and observed_at is not None:
         lag = observed_at - state_at
@@ -169,9 +190,14 @@ def coverage(items):
 # regime-persistence test; undecided is a valid result.
 def classify_layer(name, regimes_survived=0, regimes_total=0,
                    disappeared_with_regime=False):
-    if regimes_total <= 0:
+    if (not isinstance(regimes_total, int)
+            or isinstance(regimes_total, bool)
+            or not isinstance(regimes_survived, int)
+            or isinstance(regimes_survived, bool)
+            or regimes_total <= 0
+            or not 0 <= regimes_survived <= regimes_total):
         return {"name": name, "class": "undecided",
-                "reason": "no regime evidence; unmeasured"}
+                "reason": "invalid regime counts; unmeasured"}
     if disappeared_with_regime:
         cls = "surface"
     elif regimes_survived >= regimes_total and regimes_total >= 3:
@@ -218,6 +244,18 @@ def governor(observer_cost, decision_change_value,
     """Observer governor: observation is not free. Stop adding
     observers/cycles when cost exceeds decision change, or after
     2 cycles with no decision change (empty-spin stop)."""
+    if (not isinstance(cycles_without_change, int)
+            or isinstance(cycles_without_change, bool)
+            or cycles_without_change < 0
+            or not _finite_number(observer_cost)
+            or observer_cost < 0
+            or (decision_change_value is not None
+                and (not _finite_number(decision_change_value)
+                     or decision_change_value < 0))):
+        return {"action": "measure_first",
+                "reason": "cost/value/cycles invalid or "
+                          "unmeasured; do not claim observer "
+                          "value"}
     if cycles_without_change >= 2:
         return {"action": "stop",
                 "reason": "2 cycles, no decision change"}

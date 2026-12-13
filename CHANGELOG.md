@@ -1,3 +1,17 @@
+## 1.113.0
+- Observer numeric integrity (docs/110): invalid numbers became
+  claims, measured: whitespace-only evidence and NaN/inf values
+  returned claim_allowed, a NaN effect estimate reported
+  "estimated", bool timestamps produced a lag, governor returned
+  "continue" for NaN cost, NaN/inf decision value and negative
+  cost (NaN compares False against every bound), and
+  classify_layer called 5/3 regimes "instinct-near". Now observe
+  refuses non-finite values/effect/timestamps and blank evidence,
+  governor returns measure_first on invalid cost/value/cycles,
+  and invalid regime counts are undecided/unmeasured. Observer
+  field effect stays unmeasured; degrees held soul 81 / vessel
+  90 / proof 31. Update, not Evolution.
+
 ## 1.112.0
 - Inventory identity integrity (docs/109): classify_application
   counted eight degenerate shapes as inventory, measured: missing

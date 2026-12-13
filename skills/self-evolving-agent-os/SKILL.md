@@ -566,3 +566,14 @@ minutes as unmeasured. Measured before: 8/8 degenerate shapes
 counted as inventory, duplicate row counted 2. Alias families
 still evade; registry ids undecided. Inventory stays ~zero/
 unmeasured; proof 31 held; Update, not Evolution.
+
+## Observer numeric integrity (v1.113, docs/110)
+Invalid numbers must not become observer claims: observe refuses
+blank evidence, NaN/inf values, non-finite effect estimates and
+bool/non-finite timestamps (non-numeric values stay legitimate);
+governor returns measure_first, never continue, on NaN/inf/
+negative cost or decision value or invalid cycle counts;
+classify_layer treats impossible regime counts (5/3, -1/3) as
+undecided/unmeasured, not instinct-near. Measured before: all
+shapes claimed/continued. Observer field effect unmeasured;
+proof 31 held; Update, not Evolution.
