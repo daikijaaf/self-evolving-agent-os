@@ -270,6 +270,16 @@ def _is_code_file(f):
     # stays undecided until measured.
     if base == "requirements.txt":
         return True
+    # The demo answer key is proof input (docs/85, resolving
+    # the docs/76 demo-JSON premise): starter/chief/cli.py
+    # scores demo extraction against starter/demo/expected.json
+    # titles, so softening the key raises demo metrics silently,
+    # the docs/82/83 gold hole in the starter itself. Exact path
+    # only: demo/chat.json is the input fixture (model/demo
+    # inputs stay no_code, docs/83) and a basename pattern would
+    # also match prose or results named expected.json elsewhere.
+    if f == "starter/demo/expected.json":
+        return True
     if lf.endswith((".service", ".timer", ".plist")):
         return True
     if f.startswith("starter/deploy/") and not lf.endswith(".md"):

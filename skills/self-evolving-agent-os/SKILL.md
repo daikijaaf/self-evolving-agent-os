@@ -362,3 +362,14 @@ manufacture waiver creep; requirements-*.txt variant naming
 stays undecided until measured (the pattern also matches
 prose). Backtest: 118 commits, zero reclassified, waiver
 creep 0%; >=90% not claimed until measured.
+
+## Skill-sync demo answer key (v1.88, docs/85)
+The demo answer key is code: exact path
+`starter/demo/expected.json` (cli.py scores demo extraction
+against its titles; softening the key staged as no_code while
+example-lab gold blocked since docs/83). The input fixture
+`starter/demo/chat.json` and lookalike expected.json paths
+stay no_code; `starter/training/config.json` has no measured
+consumer and stays undecided. Backtest: 119 commits, zero
+reclassified, waiver creep 0%; >=90% not claimed until
+measured.

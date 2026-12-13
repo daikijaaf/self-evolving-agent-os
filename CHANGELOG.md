@@ -1,3 +1,11 @@
+## 1.88.0
+- Skill-sync demo answer key (docs/85): exact path
+  starter/demo/expected.json is code; cli.py scores demo
+  extraction against its titles, so softening the key must
+  sync skills or carry a visible waiver, while the input
+  fixture chat.json stays no_code. Backtest all 119 commits:
+  zero reclassified, waiver creep 0%. Proof 31 held.
+
 ## 1.87.0
 - Skill-sync requirements (docs/84): exact basename
   requirements.txt is code; the 4 measured lab files pin

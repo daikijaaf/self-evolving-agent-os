@@ -356,6 +356,21 @@ def test_skill_sync_requirements_are_code():
               "docs/requirements-notes.txt"]:
         assert skill_sync_gate([f])["status"] == "no_code", f
 
+def test_skill_sync_demo_expected_is_code():
+    # docs/85: the demo answer key defines the titles demo
+    # extraction is scored against; softening it must sync or
+    # waive. The input fixture and lookalike paths stay no_code.
+    assert skill_sync_gate(
+        ["starter/demo/expected.json"])["status"] == "blocked"
+    for f in ["starter/demo/chat.json",
+              "examples/x/starter/demo/expected.json",
+              "docs/expected.json",
+              "starter/training/config.json"]:
+        assert skill_sync_gate([f])["status"] == "no_code", f
+    assert skill_sync_gate(
+        ["starter/demo/expected.json", "skills/y/SKILL.md"]
+    )["status"] == "synced"
+
 class T13(unittest.TestCase):
     test_skill_sync_eval_inputs_are_code = staticmethod(
         test_skill_sync_eval_inputs_are_code)
@@ -363,3 +378,5 @@ class T13(unittest.TestCase):
         test_skill_sync_example_gold_inputs_are_code)
     test_skill_sync_requirements_are_code = staticmethod(
         test_skill_sync_requirements_are_code)
+    test_skill_sync_demo_expected_is_code = staticmethod(
+        test_skill_sync_demo_expected_is_code)
