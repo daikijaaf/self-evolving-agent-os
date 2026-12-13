@@ -1,3 +1,15 @@
+## 1.96.0
+- Contradiction classes (docs/93): owner-approved sorting of
+  contradictions into A resolved by definition split (6),
+  B structural (9, driver under governor), C undecided (5,
+  owner decision waiting, not filled with claims), D divergence
+  (4, close by proof). Nonverbal layer: observation requires a
+  cut, observed form is translation not original, verbalization
+  destroys, nonverbal cuts exist, delayed verbalization,
+  record the cut and what fell, language bidirectional, silence
+  as reception form. Soul 81 / vessel 90 / proof 31 held.
+  Update, not Evolution.
+
 ## 1.95.0
 - Integral inventory ledger (docs/92): modules/inventory.py
   measures accumulation instead of counting records. Inventory

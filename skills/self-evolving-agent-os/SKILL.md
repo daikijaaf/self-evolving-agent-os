@@ -474,3 +474,16 @@ cycles naming neither inventory unit nor proof hole detached
 and rejects queue additions without why_owner. Owner minutes
 unrecorded = None (unmeasured), never zero. Unit constructed,
 owner confirmation pending; proof 31 held.
+
+## Contradiction classes (v1.96, docs/93)
+Sort contradictions: A resolved by definition split, B structural
+(driver only under governor: one hole/cycle, evidence, 2
+evidence-free cycles stop, owner labor as cost), C undecided
+(owner decision waiting, never fill with claims), D divergence
+(close by proof only). Nonverbal layer: observation is a cut;
+observed form is translation, not original; verbalization
+destroys; image/body/number cuts exist; delayed verbalization
+trainable; record the cut and what fell; language descends and
+changes nonverbal form; silence is a reception form. Records
+claiming judgment must state their cut or claim strength caps.
+Proof 31 held; Update, not Evolution.
