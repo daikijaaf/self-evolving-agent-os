@@ -1,3 +1,17 @@
+## 1.107.0
+- Extractor blank gold line (docs/104): docs/102 refused duplicate
+  and all-none gold, but a single blank row passed. Measured: one
+  blank gold-none row plus one risk row scored n=2, exact 2/2,
+  precision/recall 1.0; the blank point is guaranteed by
+  construction (fallback abstains on empty input), so it inflates
+  n while measuring nothing. score_frozen now refuses empty or
+  whitespace-only gold lines whatever the label; 6/6 shapes
+  refused, 13 module tests pass, synthetic set unchanged.
+  Punctuation-only lines undecided, not refused. Real recall still
+  unmeasured pending new frozen human gold (owner labeling).
+  Inventory 0, soul 81 / vessel 90 / proof 31 held. Update, not
+  Evolution.
+
 ## 1.106.0
 - Extractor per-class recall (docs/103): the docs/102 competition
   idea, run. Measured: 9/9 risk correct plus 1/1 decision missed

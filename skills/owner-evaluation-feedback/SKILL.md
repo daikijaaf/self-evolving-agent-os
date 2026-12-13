@@ -89,3 +89,13 @@ per_class_recall for all KINDS as {gold, correct, recall}, with
 recall None for an absent class (unmeasured, never 0 or 1). Quote
 per-class rates only with their denominators; no macro average and
 no per-class floor until real human gold exists.
+
+## Extractor blank gold line (v1.107, docs/104)
+A blank gold row is not an observation: the fallback abstains on
+empty input by construction, so gold none on a blank row is a
+guaranteed-correct free point (measured: half-empty set scored
+n=2, exact 2/2, precision/recall 1.0). Refuse empty or
+whitespace-only gold lines whatever the label; degenerate shapes
+produce no score rather than a caveated one. Punctuation-only
+lines stay undecided, a labeling decision, not a structural
+guarantee.

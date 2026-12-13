@@ -162,5 +162,18 @@ class TestDeclarativeExtractor(unittest.TestCase):
         self.assertEqual(s["per_class_recall"]["action"],
                          {"gold": 0, "correct": 0, "recall": None})
 
+    def test_blank_gold_line_refused(self):
+        # docs/104: measured before, one blank gold-none row plus
+        # one risk row scored n=2, exact 2/2, precision/recall 1.0;
+        # the blank point is guaranteed by construction. Blank and
+        # whitespace-only lines are refused whatever the gold label.
+        for blank in ("", "   ", "\t\n"):
+            for gold in ("none", "risk"):
+                rows = [{"id": "a", "line": blank, "gold": gold},
+                        {"id": "b", "line": "リスクがある",
+                         "gold": "risk"}]
+                with self.assertRaises(ValueError):
+                    score_frozen(rows, gold_hash(rows))
+
 if __name__ == "__main__":
     unittest.main()

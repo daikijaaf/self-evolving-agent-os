@@ -110,6 +110,15 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
             raise ValueError("duplicate gold id %r; duplicates inflate n"
                              % r["id"])
         seen.add(r["id"])
+        # docs/104: a blank line is no observation. The fallback
+        # abstains on empty input by construction, so gold "none" on
+        # a blank row is a guaranteed-correct free point that
+        # inflates n and exact_match; gold non-none on blank is a
+        # guaranteed miss. Either way it measures nothing.
+        if not r["line"].strip():
+            raise ValueError("gold row %r has a blank line; a blank "
+                             "row is not an observation and must not "
+                             "inflate n" % r["id"])
         # docs/102: the same line under distinct ids is still one
         # observation. Whitespace variants are the same line; case and
         # punctuation are not normalized (undecided, may carry meaning).
