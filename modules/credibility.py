@@ -94,8 +94,23 @@ _CORRECTION_HALF_LIFE_DAYS = 180.0
 _ADDRESSED_FACTOR = 0.35  # correction followed by revalidation counts less
 
 
+def _finite(v, name="value"):
+    """Finite non-bool number or refuse. NaN is a failed measurement:
+    max/min clamping turned it into 1.0 (min(1.0, nan) == 1.0), so an
+    unmeasured credibility read as maximum and passed decision_gate
+    as proxy (docs/114). Unmeasured must refuse, never claim."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) \
+            or not math.isfinite(v):
+        raise ValueError(f"{name} must be a finite number, got {v!r}")
+    return float(v)
+
+
 def _clamp(v, lo=0.0, hi=1.0):
-    return max(lo, min(hi, float(v)))
+    return max(lo, min(hi, _finite(v)))
+
+
+def _canon(v):
+    return v.strip().casefold() if isinstance(v, str) else ""
 
 
 def _logit(p):
@@ -122,16 +137,21 @@ class Source:
     beta: float | None = None
 
     def __post_init__(self):
-        if not self.id:
-            raise ValueError("source needs an id")
+        if not isinstance(self.id, str) or not self.id.strip():
+            raise ValueError("source needs a non-blank id")
+        self.kind = _canon(self.kind) or "unknown"
         a, b = SOURCE_PRIORS.get(self.kind, SOURCE_PRIORS["unknown"])
-        self.alpha = a if self.alpha is None else float(self.alpha)
-        self.beta = b if self.beta is None else float(self.beta)
+        self.alpha = a if self.alpha is None \
+            else _finite(self.alpha, "alpha")
+        self.beta = b if self.beta is None \
+            else _finite(self.beta, "beta")
         if self.alpha <= 0 or self.beta <= 0:
             raise ValueError("alpha/beta must be > 0")
         self._prior_strength = self.alpha + self.beta
-        if not self.independence_key:
-            self.independence_key = self.id
+        # Identity is canonical: "Wire" / "wire " / "WIRE" are one
+        # origin, not three independent corroborations (docs/114).
+        self.independence_key = _canon(self.independence_key) \
+            or _canon(self.id)
 
     @property
     def trust(self) -> float:
@@ -144,7 +164,7 @@ class Source:
 
     def record_outcome(self, score, weight=1.0):
         """score in [0,1]: 1 correct, 0 wrong, partial in between."""
-        s, w = _clamp(score), float(weight)
+        s, w = _clamp(score), _finite(weight, "weight")
         if w <= 0:
             raise ValueError("weight must be > 0")
         self.alpha += w * s
@@ -164,10 +184,11 @@ class Corroboration:
     at: float = 0.0
 
     def __post_init__(self):
-        if self.stance not in (1, -1):
+        if isinstance(self.stance, bool) or self.stance not in (1, -1):
             raise ValueError("stance must be +1 or -1")
-        if not 0.0 <= self.strength <= 1.0:
+        if not 0.0 <= _finite(self.strength, "strength") <= 1.0:
             raise ValueError("strength must be in 0..1")
+        _finite(self.at, "at")
 
 
 @dataclass(frozen=True)
@@ -177,8 +198,10 @@ class Outcome:
     weight: float = 1.0
 
     def __post_init__(self):
-        if not 0.0 <= self.score <= 1.0 or self.weight <= 0:
+        if not 0.0 <= _finite(self.score, "score") <= 1.0 \
+                or _finite(self.weight, "weight") <= 0:
             raise ValueError("score in 0..1, weight > 0")
+        _finite(self.at, "at")
 
 
 @dataclass(frozen=True)
@@ -188,8 +211,9 @@ class Correction:
     note: str = ""
 
     def __post_init__(self):
-        if not 0.0 <= self.severity <= 1.0:
+        if not 0.0 <= _finite(self.severity, "severity") <= 1.0:
             raise ValueError("severity must be in 0..1")
+        _finite(self.at, "at")
 
 
 @dataclass
@@ -216,14 +240,29 @@ class Item:
     importance: float = 0.5
 
     def __post_init__(self):
-        if not self.id:
-            raise ValueError("item needs an id")
-        if not 0.0 <= self.asserted_confidence <= 1.0:
+        if not isinstance(self.id, str) or not self.id.strip():
+            raise ValueError("item needs a non-blank id")
+        self.kind = _canon(self.kind) or "data"
+        if not 0.0 <= _finite(self.asserted_confidence,
+                              "asserted_confidence") <= 1.0:
             raise ValueError("asserted_confidence must be in 0..1")
-        if not 0.0 <= self.importance <= 1.0:
+        if not 0.0 <= _finite(self.importance, "importance") <= 1.0:
             raise ValueError("importance must be in 0..1")
-        if self.half_life_days is not None and self.half_life_days <= 0:
+        if not 0.0 <= _finite(self.derivation_trust,
+                              "derivation_trust") <= 1.0:
+            raise ValueError("derivation_trust must be in 0..1")
+        if self.half_life_days is not None and (
+                isinstance(self.half_life_days, bool)
+                or not isinstance(self.half_life_days, (int, float))
+                or math.isnan(self.half_life_days)
+                or self.half_life_days <= 0):
             raise ValueError("half_life_days must be > 0")
+        _finite(self.created_at, "created_at")
+        if self.last_validated_at is not None:
+            _finite(self.last_validated_at, "last_validated_at")
+        if not isinstance(self.synthetic, bool) \
+                or not isinstance(self.pinned, bool):
+            raise ValueError("synthetic/pinned must be bool")
         self.derived_from = tuple(self.derived_from)
 
     @property
@@ -241,9 +280,10 @@ class Item:
 
 def freshness(item: Item, now: float) -> float:
     """0.5 ** (age / half-life); pinned and timeless kinds stay 1."""
+    now = _finite(now, "now")
     if item.pinned or math.isinf(item.half_life):
         return 1.0
-    age_days = max(0.0, (float(now) - item.anchor_at) / 86400.0)
+    age_days = max(0.0, (now - item.anchor_at) / 86400.0)
     return 0.5 ** (age_days / item.half_life)
 
 
@@ -292,7 +332,7 @@ def credibility(item: Item, sources=None, now=0.0, parent_scores=None):
     and synthetic caps apply last. Pure function of (item, sources,
     now): recompute on read, never store the score as truth.
     """
-    now = float(now)
+    now = _finite(now, "now")
     origin = _resolve_source(sources, item.source_id)
     terms = {}
     terms["source_trust"] = 0.75 * _logit(origin.trust)
@@ -415,7 +455,7 @@ class CredibilityEngine:
     def corroborate(self, item_id, source_id, stance=1, strength=1.0,
                     now=0.0):
         self._item(item_id).corroborations.append(
-            Corroboration(source_id, stance, strength, float(now)))
+            Corroboration(source_id, stance, strength, _finite(now, 'now')))
         return self.score(item_id, now=now)
 
     def record_outcome(self, item_id, score, now=0.0, weight=1.0,
@@ -425,7 +465,7 @@ class CredibilityEngine:
         Synthetic items record the outcome but move nothing operational,
         mirroring thought_ledger's synthetic isolation."""
         item = self._item(item_id)
-        item.outcomes.append(Outcome(score, float(now), weight))
+        item.outcomes.append(Outcome(score, _finite(now, 'now'), weight))
         if update_source and not item.synthetic \
                 and item.source_id in self.sources:
             self.sources[item.source_id].record_outcome(score, weight)
@@ -434,7 +474,7 @@ class CredibilityEngine:
     def record_correction(self, item_id, severity=0.5, now=0.0, note="",
                           update_source=True):
         item = self._item(item_id)
-        item.corrections.append(Correction(severity, float(now), note))
+        item.corrections.append(Correction(severity, _finite(now, 'now'), note))
         if update_source and not item.synthetic \
                 and item.source_id in self.sources:
             self.sources[item.source_id].record_correction(severity)
@@ -444,10 +484,10 @@ class CredibilityEngine:
         """Freshness anchor moves to now (revival from any decay band);
         optionally the revalidator also corroborates."""
         item = self._item(item_id)
-        item.last_validated_at = float(now)
+        item.last_validated_at = _finite(now, 'now')
         if source_id:
             item.corroborations.append(
-                Corroboration(source_id, 1, 1.0, float(now)))
+                Corroboration(source_id, 1, 1.0, _finite(now, 'now')))
         return self.score(item_id, now=now)
 
     def supersede(self, old_id, new_item: Item):
@@ -518,10 +558,14 @@ def retrieval_rank(candidates, sources=None, items=None, now=0.0,
     one. Decayed items stay rankable (forgetting != deletion) unless
     the caller sets min_credibility. Deterministic tie-break by id.
     """
+    relevance_weight = _finite(relevance_weight, "relevance_weight")
+    credibility_weight = _finite(credibility_weight,
+                                 "credibility_weight")
+    min_credibility = _finite(min_credibility, "min_credibility")
     rows = []
     for cand, relevance in candidates:
         cred = _as_score(cand, sources, items, now)
-        rel = _clamp((float(relevance) + 1.0) / 2.0) \
+        rel = _clamp((_finite(relevance, "relevance") + 1.0) / 2.0) \
             if relevance_is_cosine else _clamp(relevance)
         combined = (rel ** relevance_weight) \
             * (cred ** credibility_weight)
@@ -554,7 +598,7 @@ def label_state(votes, sources=None, now=0.0):
                     asserted_confidence=_clamp(
                         v.get("asserted_confidence",
                               v.get("confidence", 0.7))),
-                    created_at=float(v.get("at", now)))
+                    created_at=_finite(v.get("at", now), "at"))
         cred = credibility(item, sources, now=now)["score"]
         key = src.independence_key
         if key not in best_by_group or cred > best_by_group[key][1]:
@@ -604,7 +648,7 @@ def thought_from_row(row, created_at=0.0):
     return Item(id=str(row.get("id", "thought")), kind="thought",
                 source_id=row.get("source", "auto"),
                 asserted_confidence=_clamp(row.get("confidence", 0.7)),
-                created_at=float(row.get("created_at", created_at)),
+                created_at=_finite(row.get("created_at", created_at), "created_at"),
                 synthetic=bool(row.get("synthetic", 0)))
 
 
@@ -622,7 +666,8 @@ def prediction_confidence(stated_p, item_or_score, sources=None,
     prediction's credibility; interval widens as credibility falls.
     A confident prediction from a decayed/refuted basis reports near
     the base rate instead of laundering its stated number."""
-    if not 0.0 <= stated_p <= 1.0 or not 0.0 <= base_rate <= 1.0:
+    if not 0.0 <= _finite(stated_p, "stated_p") <= 1.0 \
+            or not 0.0 <= _finite(base_rate, "base_rate") <= 1.0:
         raise ValueError("stated_p and base_rate must be in 0..1")
     cred = _as_score(item_or_score, sources, items, now)
     adjusted = base_rate + cred * (stated_p - base_rate)
@@ -695,7 +740,7 @@ def cost_tier_selection(input_credibility, stakes="normal",
     """
     if stakes not in _COST_STAKES_FLOOR:
         raise ValueError(f"stakes must be one of {sorted(_COST_STAKES_FLOOR)}")
-    if not 0.0 <= complexity <= 1.0:
+    if not 0.0 <= _finite(complexity, "complexity") <= 1.0:
         raise ValueError("complexity must be in 0..1")
     if isinstance(input_credibility, (list, tuple)):
         cred = derived_credibility(

@@ -611,3 +611,13 @@ a positive non-bool int. score_proxy dedupes identical rows
 duplicates and invalid kinds; blank id/labeler refused.
 Caller-asserted human_gold provenance still believed, undecided;
 proof 31 held; Update, not Evolution.
+
+## Credibility integrity (v1.117, docs/114)
+_clamp(NaN) was 1.0, so an unmeasured credibility claimed maximum
+everywhere: band "established", decision_gate routed proxy
+(tighten-only inverted), cheapest cost tier, prediction unshrunk;
+alpha=inf trust NaN clamped to max; "Wire"/"wire "/"WIRE" counted
+as 3 independent corroborations. Now non-finite/bool/non-numeric
+refuse inside credibility.py (finite overshoot still clamps),
+kind/independence identity canonicalize strip+casefold. Alias
+keys evade, undecided; proof 31 held; Update, not Evolution.

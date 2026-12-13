@@ -348,6 +348,51 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(psych_view(obs, sources=sources,
                                     now=30 * DAY)["status"], "stale")
 
+    def test_unmeasured_never_claims_maximum(self):
+        # docs/114: _clamp turned NaN into 1.0, so a failed
+        # measurement passed decision_gate as proxy at credibility
+        # 1.0, band "established", cheapest cost tier, unshrunk
+        # prediction. Unmeasured refuses; it never claims.
+        nan, inf = float("nan"), float("inf")
+        for bad in (nan, inf, True, "0.9"):
+            with self.assertRaises(ValueError):
+                band(bad)
+            with self.assertRaises(ValueError):
+                decision_gate(bad)
+            with self.assertRaises(ValueError):
+                derived_credibility([bad])
+            with self.assertRaises(ValueError):
+                cost_tier_selection(bad)
+        with self.assertRaises(ValueError):
+            Source("x", alpha=inf)
+        with self.assertRaises(ValueError):
+            Source("y", kind="owner").record_outcome(1.0, weight=inf)
+        with self.assertRaises(ValueError):
+            Item("i", synthetic="no")
+        with self.assertRaises(ValueError):
+            decision_threshold("normal", nan)
+        # Independence identity is canonical: respellings of one
+        # origin are one group, and the origin cannot corroborate
+        # itself under a respelling.
+        from credibility import Corroboration
+        srcs = {k: Source(k, kind="official", independence_key=k)
+                for k in ("Wire", "wire ", "WIRE")}
+        item = Item("i1", source_id="orig",
+                    corroborations=[Corroboration(k) for k in srcs])
+        self.assertEqual(credibility(item, srcs)["independent_groups"], 1)
+        srcs2 = {"orig": Source("orig", kind="official",
+                                independence_key="Wire"),
+                 "b": Source("b", kind="official",
+                             independence_key="wire")}
+        item2 = Item("i2", source_id="orig",
+                     corroborations=[Corroboration("b")])
+        self.assertEqual(
+            credibility(item2, srcs2)["independent_groups"], 0)
+        # Normal paths unchanged.
+        self.assertEqual(band(0.9), "established")
+        self.assertEqual(decision_gate(0.95, stakes="high")["route"],
+                         "proxy")
+
     def test_unification_map_covers_each_adapter(self):
         text = " ".join(m["mechanism"] + m["replaced_by"]
                         for m in UNIFICATION_MAP)

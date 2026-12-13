@@ -1,3 +1,16 @@
+## 1.117.0
+- Credibility integrity (docs/114): the central credibility score
+  turned a failed measurement into the maximum claim, measured:
+  _clamp(NaN)=1.0, so band(NaN)="established", decision_gate(NaN)
+  routed proxy at credibility 1.0 (tighten-only inverted),
+  cost tier cheapest, prediction unshrunk; alpha=inf trust NaN
+  clamped to max; "Wire"/"wire "/"WIRE" counted as 3 independent
+  corroborations and the origin corroborated itself respelled.
+  Now non-finite/bool/non-numeric refuse at the clamp and
+  constructors, kind/independence identity canonicalize.
+  Alias keys still evade, undecided. Degrees held soul 81 /
+  vessel 90 / proof 31. Update, not Evolution.
+
 ## 1.116.0
 - Proxy label integrity (docs/113): the guard keeping owner-proxy
   labels from raising human metrics was spelling-keyed, measured:
