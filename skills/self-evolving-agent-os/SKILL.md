@@ -385,3 +385,18 @@ a visible waiver. `.htm` and nested example workflows (GitHub
 runs only root workflows) stay undecided. Backtest: 120
 commits, zero reclassified, waiver creep 0%; >=90% not
 claimed until measured.
+
+## Derivative-to-integral problem (v1.90, docs/87)
+Owner problem statement: turn derivative-type judgment
+(situation-indexed capacity) into integral-type inventory that
+keeps producing after the owner stops. Integrand unit is a
+constructed definition, undecided pending owner confirmation:
+one judgment a non-owner can apply correctly to a new situation
+without the owner, observed outside its origin situation.
+Measured inventory is approximately zero; record count is not
+inventory. New accumulation must name the constant served
+(user P00, Revenue P0, transaction P1) and the inventory unit
+incremented, or be recorded as detached and capped. Proof of
+accumulation requires stop test, third-party takeover, and
+unknown-task A/B with pre-registered criteria; none run yet.
+Proof 31 does not include accumulation measurement.

@@ -1,3 +1,15 @@
+## 1.90.0
+- Derivative-to-integral problem statement (docs/87): owner
+  problem statement incorporated anonymized, 5 questions answered
+  under premise attack. Integrand unit proposed as constructed
+  definition, undecided pending owner confirmation; measured
+  inventory approximately zero (proxy agreement 43.3%, extractor
+  recall 0/48); detached accumulation named (gate cycles, media
+  ingest, synthetic volume); translation unbuilt; credibility
+  decay uncalibrated; stop/takeover/unknown-task tests
+  pre-registered, none run. Proof 31 held and does not include
+  accumulation measurement. Update, not Evolution.
+
 ## 1.89.0
 - Skill-sync HTML (docs/86): .html outside a results/ segment
   is code; the web UI, demo site pages and test-fixture pages
