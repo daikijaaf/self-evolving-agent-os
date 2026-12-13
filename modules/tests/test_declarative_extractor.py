@@ -84,5 +84,41 @@ class TestDeclarativeExtractor(unittest.TestCase):
             with self.assertRaises(ValueError):
                 score_frozen(rows, gold_hash(rows))
 
+    def test_ghost_brain_attribution_refused(self):
+        # docs/101: measured before, brain_id with no brain scored
+        # precision/recall 1.0 under the ghost name; the declarative
+        # fallback made every prediction.
+        rows = [{"id": "1", "line": "We decided it", "gold": "decision"}]
+        with self.assertRaises(ValueError):
+            extract("x", brain_id="ghost-brain")
+        with self.assertRaises(ValueError):
+            score_frozen(rows, gold_hash(rows), brain_id="ghost-brain")
+
+    def test_zero_prediction_brain_refused_partial_quantified(self):
+        # docs/101: a brain that always raises or always returns an
+        # invalid label scored 1.0 under its brain_id (fallbacks=n).
+        # Zero brain predictions produce no score; partial fallback
+        # scores as a system, with attribution quantified.
+        rows = [{"id": str(i), "line": "line %d decided" % i,
+                 "gold": "decision"} for i in range(4)]
+        def boom(t):
+            raise RuntimeError("down")
+        for brain in (boom, lambda t: "bogus"):
+            with self.assertRaises(ValueError):
+                score_frozen(rows, gold_hash(rows), brain=brain,
+                             brain_id="brain-down")
+        calls = {"n": 0}
+        def half(t):
+            calls["n"] += 1
+            return "decision" if calls["n"] <= 2 else "bogus"
+        s = score_frozen(rows, gold_hash(rows), brain=half,
+                         brain_id="brain-half")
+        self.assertEqual((s["brain_predictions"], s["fallback_rate"],
+                          s["attribution"]),
+                         (2, 0.5, "brain+declarative_fallback"))
+        s = score_frozen(rows, gold_hash(rows))
+        self.assertEqual((s["brain_predictions"], s["attribution"]),
+                         (0, "declarative"))
+
 if __name__ == "__main__":
     unittest.main()

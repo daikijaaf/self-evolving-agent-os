@@ -1,3 +1,18 @@
+## 1.104.0
+- Extractor attribution integrity (docs/101): docs/100 required a
+  brain to be named; the reverse stayed open. Measured three
+  shapes scoring precision/recall 1.0 under a brain name with zero
+  brain predictions: brain_id with no brain (ghost attribution),
+  a brain always raising, and a brain always returning an invalid
+  label (fallbacks=n). extract now refuses a brain_id with no
+  brain; score_frozen refuses a zero-prediction brain and every
+  score carries brain_predictions, fallback_rate, and attribution
+  (declarative / brain / brain+declarative_fallback). Three shapes
+  3/3 refused; synthetic set unchanged; no other caller in repo.
+  Real recall still unmeasured pending new frozen human gold
+  (owner labeling). Inventory 0, soul 81 / vessel 90 / proof 31
+  held. Update, not Evolution.
+
 ## 1.103.0
 - Extractor harness integrity (docs/100): measured four degenerate
   shapes the docs/99 harness allowed: an unnamed brain scoring 1.0

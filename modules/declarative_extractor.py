@@ -63,6 +63,9 @@ def extract(text, brain=None, brain_id=None):
                                   and brain_id.strip()):
         raise ValueError("brain requires a non-empty brain_id; "
                          "an unnamed brain score is unattributable")
+    if brain is None and brain_id is not None:
+        raise ValueError("brain_id without a brain; a declarative "
+                         "score must not carry a brain's name")
     if brain is None:
         kind, source = extract_declarative(text)
         return {"kind": kind, "source": source, "brain_id": None}
@@ -123,10 +126,24 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
             fp += 1
         if g != "none" and p != g:
             fn += 1
+    if brain is not None and fallbacks == len(rows):
+        raise ValueError("brain made no predictions (all %d rows fell "
+                         "back); refusing a declarative score under "
+                         "brain_id %r" % (len(rows), brain_id))
     prec = tp / (tp + fp) if tp + fp else None
     rec = tp / (tp + fn) if tp + fn else None
+    if brain is None:
+        attribution = "declarative"
+    elif fallbacks:
+        attribution = "brain+declarative_fallback"
+    else:
+        attribution = "brain"
     return {"n": len(rows), "exact_match": exact, "tp": tp, "fp": fp,
             "fn": fn, "fallbacks": fallbacks,
+            "brain_predictions": (len(rows) - fallbacks
+                                  if brain is not None else 0),
+            "fallback_rate": round(fallbacks / len(rows), 4),
+            "attribution": attribution,
             "precision": round(prec, 4) if prec is not None else None,
             "recall": round(rec, 4) if rec is not None else None,
             "brain_id": brain_id, "frozen_hash": frozen_hash}

@@ -62,3 +62,13 @@ extractor score is reported: the brain must be named (non-empty
 brain_id, required, not optional), gold ids unique, gold labels
 inside KINDS, set non-empty. Degenerate shapes produce no score
 at all rather than a caveated one; measured 4/4 refused.
+
+## Extractor attribution integrity (v1.104, docs/101)
+Attribution runs both ways: a named brain is required (docs/100),
+and a declarative score must never carry a brain's name. Refuse a
+brain_id with no brain, and refuse a score where the brain made
+zero predictions (all rows fell back) instead of issuing the
+fallback's score under its name; measured 3/3 refused. Partial
+fallback is a system score: report brain_predictions,
+fallback_rate, and attribution with it, and compare brains only
+at equal attribution.
