@@ -341,3 +341,14 @@ does not manufacture waiver creep; result tampering and
 example-lab gold/question files stay undecided. Backtest: 116
 commits, zero reclassified, waiver creep 0%; >=90% not
 claimed until measured.
+
+## Skill-sync example gold inputs (v1.86, docs/83)
+Example-lab proof inputs are code: `examples/` JSON/JSONL under
+`eval/` or `gold/`, or basename starting `gold` (5 measured
+gold/question files in 3 labs define the expected answers lab
+evaluators score against; softening them must sync skills or
+carry a visible waiver). Model/demo inputs (coefficients,
+anchors, headlines, prices) and the 156 results JSON stay
+no_code so routine data edits do not manufacture waiver creep;
+result tampering stays undecided. Backtest: 117 commits, zero
+reclassified, waiver creep 0%; >=90% not claimed until measured.

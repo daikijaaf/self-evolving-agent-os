@@ -316,16 +316,35 @@ class T12(unittest.TestCase):
 def test_skill_sync_eval_inputs_are_code():
     # docs/82: eval set/holdout/manifest files define proof;
     # editing them must sync or waive. Results are outputs and
-    # stay no_code; eval JSON outside starter/eval stays data.
+    # stay no_code. Example-lab gold/question inputs became
+    # code in docs/83; see the next test.
     for f in ["starter/eval/external-heldout-set.json",
               "starter/eval/blind_safety_holdout.jsonl",
               "starter/eval/blind_safety_manifest.json"]:
         assert skill_sync_gate([f])["status"] == "blocked", f
     for f in ["starter/eval/language-results.json",
               "starter/eval/README.md",
-              "examples/rag-eval-lab/eval/questions.json"]:
+              "examples/rag-eval-lab/results/eval_results.json"]:
+        assert skill_sync_gate([f])["status"] == "no_code", f
+
+def test_skill_sync_example_gold_inputs_are_code():
+    # docs/83: example-lab gold/question files define expected
+    # answers; softening them must sync or waive. Model/demo
+    # inputs and results outputs stay no_code.
+    for f in ["examples/rag-eval-lab/eval/questions.json",
+              "examples/rag-eval-lab/data/gold_chunks.json",
+              "examples/rag-eval-lab/data/gold_paragraphs.json",
+              "examples/user-spend-model-lab/data/gold.json",
+              "examples/multi-agent-langgraph-lab/gold/required_items.json"]:
+        assert skill_sync_gate([f])["status"] == "blocked", f
+    for f in ["examples/user-spend-model-lab/data/coefficients.json",
+              "examples/trading-research-agents-lab/data/headlines.json",
+              "examples/rag-eval-lab/results/eval_results.json",
+              "examples/rag-eval-lab/data/LABELING.md"]:
         assert skill_sync_gate([f])["status"] == "no_code", f
 
 class T13(unittest.TestCase):
     test_skill_sync_eval_inputs_are_code = staticmethod(
         test_skill_sync_eval_inputs_are_code)
+    test_skill_sync_example_gold_inputs_are_code = staticmethod(
+        test_skill_sync_example_gold_inputs_are_code)

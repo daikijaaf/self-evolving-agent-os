@@ -281,6 +281,20 @@ def _is_code_file(f):
             and lf.endswith((".json", ".jsonl")) \
             and not lf.endswith("-results.json"):
         return True
+    # Example-lab proof inputs are the same hole (docs/83,
+    # resolving the docs/82 undecided): gold/question files in
+    # 3 labs define the expected answers their evaluators score
+    # against, so softening them raises lab scores silently.
+    # Measured scope: 5 of 13 example data/eval/gold JSON/CSV
+    # files; the other 8 (coefficients, anchors, headlines,
+    # prices, public reference) are model/demo inputs, and the
+    # 156 results JSON are outputs, so both stay no_code and
+    # routine data edits do not manufacture waiver creep.
+    if f.startswith("examples/") \
+            and lf.endswith((".json", ".jsonl")) \
+            and ("/eval/" in lf or "/gold/" in lf
+                 or base.startswith("gold")):
+        return True
     return f in (".github/dependabot.yml", ".github/dependabot.yaml")
 def _skill_diff_substantive(diff):
     """Sync means net-new skill content, not a touch (docs/74).

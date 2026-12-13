@@ -1,3 +1,11 @@
+## 1.86.0
+- Skill-sync example gold inputs (docs/83): examples/ JSON/JSONL
+  under eval/ or gold/, or basename starting gold, is code;
+  the 5 measured gold/question files define expected answers
+  and must sync skills or carry a visible waiver, while model
+  inputs and results stay no_code. Backtest all 117 commits:
+  zero reclassified, waiver creep 0%. Proof 31 held.
+
 ## 1.85.0
 - Skill-sync eval inputs (docs/82): starter/eval JSON/JSONL
   except *-results.json is code; eval set/holdout/manifest
