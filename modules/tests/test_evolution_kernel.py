@@ -294,13 +294,13 @@ def test_skill_sync_no_examples_tests_carveout():
     # docs/81: examples/tests blanket exclusion removed. Example
     # lab code and test code are code; a test-only weakening must
     # sync or waive visibly. Non-code under those trees (README,
-    # fixtures, nested workflows GitHub never runs) stays no_code.
+    # nested workflows GitHub never runs) stays no_code. Fixture
+    # HTML left this list in docs/86: it defines pass/fail.
     for f in ["examples/lab/agent.py", "examples/lab/web/app.js",
               "examples/lab/run.sh", "modules/tests/test_x.py",
               "starter/tests/test_x.py", "tests/test_x.py"]:
         assert skill_sync_gate([f])["status"] == "blocked", f
     for f in ["examples/lab/README.md",
-              "examples/lab/tests/fixtures/good.html",
               "examples/x/.github/workflows/t.yml",
               "examples/x/starter/config/schedule.json"]:
         assert skill_sync_gate([f])["status"] == "no_code", f
@@ -371,6 +371,22 @@ def test_skill_sync_demo_expected_is_code():
         ["starter/demo/expected.json", "skills/y/SKILL.md"]
     )["status"] == "synced"
 
+def test_skill_sync_html_is_code():
+    # docs/86: HTML pages are shipped surface / proof fixtures,
+    # not prose; results outputs stay no_code.
+    for f in ["examples/agent-ready-jp-lab/web/index.html",
+              "examples/browser-agent-lab/site/login.html",
+              "examples/agent-ready-jp-lab/tests/fixtures/good.html",
+              "examples/browser-agent-lab/tests/fixtures/site/order.html"]:
+        assert skill_sync_gate([f])["status"] == "blocked", f
+    for f in ["examples/agent-ready-jp-lab/results/optimization-pack/page-optimized.html",
+              "results/report.html",
+              "docs/page.htm"]:
+        assert skill_sync_gate([f])["status"] == "no_code", f
+    assert skill_sync_gate(
+        ["examples/browser-agent-lab/site/index.html",
+         "skills/y/SKILL.md"])["status"] == "synced"
+
 class T13(unittest.TestCase):
     test_skill_sync_eval_inputs_are_code = staticmethod(
         test_skill_sync_eval_inputs_are_code)
@@ -380,3 +396,5 @@ class T13(unittest.TestCase):
         test_skill_sync_requirements_are_code)
     test_skill_sync_demo_expected_is_code = staticmethod(
         test_skill_sync_demo_expected_is_code)
+    test_skill_sync_html_is_code = staticmethod(
+        test_skill_sync_html_is_code)

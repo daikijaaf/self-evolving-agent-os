@@ -237,8 +237,9 @@ def _is_code_file(f):
     # the proof surface; weakening either without sync/waiver
     # was a silent bypass. The carve-out was a constructed
     # premise, not the owner rule. Extension/path rules below
-    # still apply everywhere, so example READMEs, test fixtures
-    # and nested .github workflows stay no_code.
+    # still apply everywhere, so example READMEs and nested
+    # .github workflows stay no_code (fixture HTML is code
+    # since docs/86).
     lf = f.lower()
     if lf.endswith((".py", ".pyw", ".js", ".sh")):
         return True
@@ -279,6 +280,19 @@ def _is_code_file(f):
     # inputs stay no_code, docs/83) and a basename pattern would
     # also match prose or results named expected.json elsewhere.
     if f == "starter/demo/expected.json":
+        return True
+    # HTML is shipped surface, not prose (docs/86): .js was code
+    # since docs/73 but the pages loading it were not. Measured
+    # 18 HTML files: 1 web UI loading 5 gated .js files, 10 demo
+    # site pages served and navigated by the browser lab, 6
+    # test-fixture pages defining pass/fail expectations, and 1
+    # results output. Weakening a fixture or the demo site
+    # changes what tests prove, the docs/81/83 hole in HTML.
+    # Results outputs stay no_code (routine regeneration must
+    # not manufacture waiver creep); .htm has no measured file
+    # and stays undecided.
+    if lf.endswith(".html") and "/results/" not in lf \
+            and not lf.startswith("results/"):
         return True
     if lf.endswith((".service", ".timer", ".plist")):
         return True

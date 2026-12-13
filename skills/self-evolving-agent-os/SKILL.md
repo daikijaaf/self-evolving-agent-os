@@ -373,3 +373,15 @@ stay no_code; `starter/training/config.json` has no measured
 consumer and stays undecided. Backtest: 119 commits, zero
 reclassified, waiver creep 0%; >=90% not claimed until
 measured.
+
+## Skill-sync HTML (v1.89, docs/86)
+HTML is code outside a `results/` segment: `.js` was gated
+since docs/73 but the pages loading it were not. Measured 18
+HTML files: 1 web UI loading 5 gated .js files, 10 demo site
+pages served and navigated by the browser lab, 6 test-fixture
+pages defining pass/fail, 1 results output (stays no_code).
+Weakening a fixture or the demo site must sync skills or carry
+a visible waiver. `.htm` and nested example workflows (GitHub
+runs only root workflows) stay undecided. Backtest: 120
+commits, zero reclassified, waiver creep 0%; >=90% not
+claimed until measured.

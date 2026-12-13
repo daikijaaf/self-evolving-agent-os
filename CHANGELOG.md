@@ -1,3 +1,11 @@
+## 1.89.0
+- Skill-sync HTML (docs/86): .html outside a results/ segment
+  is code; the web UI, demo site pages and test-fixture pages
+  are shipped surface and proof input, so weakening them must
+  sync skills or carry a visible waiver, while results output
+  HTML stays no_code. Backtest all 120 commits: zero
+  reclassified, waiver creep 0%. Proof 31 held.
+
 ## 1.88.0
 - Skill-sync demo answer key (docs/85): exact path
   starter/demo/expected.json is code; cli.py scores demo
