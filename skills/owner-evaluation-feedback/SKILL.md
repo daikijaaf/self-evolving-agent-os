@@ -109,3 +109,14 @@ zero-width insertions are not merged: they may carry meaning, and
 the measured zero-width variant deflated recall rather than
 inflating n. Encoding robustness is a runtime property, never a
 reason to count one labeled text twice.
+
+## Extractor invisible-format duplicate (v1.109, docs/106)
+Gold lines differing only by characters that render nothing are one
+observation: measured, the same risk line plus ZWSP, word joiner or
+BOM at end/mid-word/before-cue scored n=2, exact 2/2 in 9/9 shapes
+(cue intact; the docs/105 case deflated only because the cue broke).
+Duplicate-line refusal strips U+200B/U+2060/U+FEFF before comparing.
+Do not strip all format characters: ZWNJ/ZWJ carry script/emoji
+semantics and soft hyphen renders at a break, so those stay
+undecided pending a labeling rule, even though they inflated
+identically in measurement.

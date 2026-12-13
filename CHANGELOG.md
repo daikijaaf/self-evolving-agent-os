@@ -1,3 +1,15 @@
+## 1.109.0
+- Extractor invisible-format duplicate (docs/106): the docs/105
+  competition idea, run. Measured: same risk line plus ZWSP, word
+  joiner or BOM (end/mid-word/before-cue) scored n=2, exact 2/2 in
+  9/9 shapes; the earlier zero-width case deflated only because the
+  cue broke. score_frozen duplicate comparison strips
+  U+200B/U+2060/U+FEFF. ZWNJ/ZWJ/soft hyphen inflated identically
+  but stay undecided (script/emoji/break semantics). 15 module
+  tests pass, synthetic set unchanged. Real recall still unmeasured
+  pending new frozen human gold (owner labeling). Inventory 0,
+  soul 81 / vessel 90 / proof 31 held. Update, not Evolution.
+
 ## 1.108.0
 - Extractor canonical duplicate (docs/105): the docs/104 competition
   idea, run. Measured: one risk line in NFC plus the same line in

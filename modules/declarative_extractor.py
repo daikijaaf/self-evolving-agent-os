@@ -125,9 +125,17 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
         # docs/105: canonically equivalent lines (NFC vs NFD) are the
         # same text in different bytes; measured, one risk line in
         # both forms scored n=2 exact 2/2. NFC only: compatibility
-        # forms (NFKC) and zero-width insertions can carry meaning
-        # and stay undecided, not silently merged.
-        norm = " ".join(unicodedata.normalize("NFC", r["line"]).split())
+        # forms (NFKC) can carry meaning and stay undecided.
+        # docs/106: measured, appending/inserting ZWSP, word joiner or
+        # BOM to the same risk line scored n=2 exact 2/2 in 9/9
+        # shapes (cue intact); those three render nothing and carry
+        # no label meaning, so they are stripped for this comparison
+        # only. ZWNJ/ZWJ (script/emoji semantics) and soft hyphen
+        # (visible at a break) also inflated in measurement but stay
+        # undecided, not silently merged.
+        stripped = "".join(c for c in r["line"]
+                           if c not in "\u200b\u2060\ufeff")
+        norm = " ".join(unicodedata.normalize("NFC", stripped).split())
         if norm in seen_lines:
             raise ValueError("duplicate gold line %r under distinct ids; "
                              "one observation must not inflate n or carry "

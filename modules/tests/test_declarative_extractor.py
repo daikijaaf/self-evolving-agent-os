@@ -192,5 +192,24 @@ class TestDeclarativeExtractor(unittest.TestCase):
                 {"id": "b", "line": "リスクAがある", "gold": "risk"}]
         self.assertEqual(score_frozen(rows, gold_hash(rows))["n"], 2)
 
+    def test_invisible_format_gold_line_refused(self):
+        # docs/106: measured before, the same risk line plus ZWSP,
+        # word joiner or BOM (end/mid-word/before-cue) scored n=2,
+        # exact 2/2 in 9/9 shapes. Those three render nothing.
+        base = "There is a risk of delay in the launch."
+        for ch in ("\u200b", "\u2060", "\ufeff"):
+            for pos in (len(base), 5, base.index("risk")):
+                rows = [{"id": "a", "line": base, "gold": "risk"},
+                        {"id": "b", "line": base[:pos] + ch + base[pos:],
+                         "gold": "risk"}]
+                with self.assertRaises(ValueError):
+                    score_frozen(rows, gold_hash(rows))
+        # ZWNJ/ZWJ/soft hyphen are not merged (undecided: script,
+        # emoji and break semantics may carry label meaning).
+        for ch in ("\u200c", "\u200d", "\u00ad"):
+            rows = [{"id": "a", "line": base, "gold": "risk"},
+                    {"id": "b", "line": base + ch, "gold": "risk"}]
+            self.assertEqual(score_frozen(rows, gold_hash(rows))["n"], 2)
+
 if __name__ == "__main__":
     unittest.main()
