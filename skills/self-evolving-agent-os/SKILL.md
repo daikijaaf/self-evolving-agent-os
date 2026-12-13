@@ -554,3 +554,15 @@ coverage counts are always returned. Same-file-vs-itself identity
 cannot be detected without rater ids and stays undecided; judge
 agreement itself (docs/98) remains unmeasured at scale. Proof 31
 held; Update, not Evolution.
+
+## Inventory identity integrity (v1.112, docs/109)
+Inventory counting must not be inflatable by file shape:
+classify_application canonicalizes family/situation identity
+(strip+casefold), requires judgment_id and author_family
+(unnamed = independence uncheckable = record_only), refuses
+owner as verifier, and ledger_summary dedupes identical observed
+units (judgment+applier+situation) and treats negative/non-numeric
+minutes as unmeasured. Measured before: 8/8 degenerate shapes
+counted as inventory, duplicate row counted 2. Alias families
+still evade; registry ids undecided. Inventory stays ~zero/
+unmeasured; proof 31 held; Update, not Evolution.

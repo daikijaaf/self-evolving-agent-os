@@ -1,3 +1,16 @@
+## 1.112.0
+- Inventory identity integrity (docs/109): classify_application
+  counted eight degenerate shapes as inventory, measured: missing
+  author/judgment, same-family and owner and circular-verifier
+  evasion by case/whitespace, origin situation replayed with
+  padding; ledger counted a duplicated row as 2 units and summed
+  negative owner minutes. Identity is now canonical
+  (strip+casefold), judgment/author required, verifier cannot be
+  owner, duplicate units deduped, invalid minutes unmeasured.
+  Inventory itself stays approximately zero/unmeasured, unit
+  constructed pending owner confirmation; degrees held soul 81 /
+  vessel 90 / proof 31. Update, not Evolution.
+
 ## 1.111.0
 - Judge-agreement integrity (docs/108): human_gold.agreement claimed
   kappa 1.0 on four degenerate shapes, measured: duplicate ids

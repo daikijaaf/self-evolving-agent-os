@@ -42,17 +42,30 @@ def classify_application(entry):
     if entry.get("constant") not in CONSTANTS:
         return {"status": "detached",
                 "reasons": ["no integration constant named"]}
-    if not entry.get("applier_family") or \
-            entry["applier_family"] == "owner":
+    # docs/109: identity comparisons are canonical (strip+casefold).
+    # Measured before: "Claude"/"claude " evaded same-family, "Owner"
+    # evaded the owner check, " a " counted as a new situation, and
+    # missing judgment_id/author_family still counted as inventory,
+    # so independence was claimed where it could not be checked.
+    def canon(value):
+        return value.strip().casefold() if isinstance(value, str) else ""
+    author = canon(entry.get("author_family"))
+    applier = canon(entry.get("applier_family"))
+    verifier = canon(entry.get("verifier_family"))
+    if not canon(entry.get("judgment_id")):
+        reasons.append("judgment unnamed (unattributable)")
+    if not author:
+        reasons.append("author unnamed (independence uncheckable)")
+    if not applier or applier == "owner":
         reasons.append("applier is owner or unnamed")
-    if entry.get("applier_family") == entry.get("author_family"):
+    if applier and applier == author:
         reasons.append("same-family application (correlated)")
-    verifier = entry.get("verifier_family")
-    if not verifier or verifier in (entry.get("author_family"),
-                                     entry.get("applier_family")):
+    if not verifier or verifier == "owner" or \
+            verifier in (author, applier):
         reasons.append("correctness not independently verified")
-    if not entry.get("applied_situation") or \
-            entry["applied_situation"] == entry.get("origin_situation"):
+    if not canon(entry.get("applied_situation")) or \
+            canon(entry.get("applied_situation")) == \
+            canon(entry.get("origin_situation")):
         reasons.append("not applied outside origin situation")
     if entry.get("outcome") != "correct":
         reasons.append("outcome not observed correct")
@@ -67,18 +80,45 @@ def ledger_summary(entries):
     by_constant = {c: 0 for c in CONSTANTS}
     owner_minutes = []
     saved_minutes = []
+    seen_units = set()
+    duplicates = 0
+    invalid_minutes = 0
     for e in entries:
         result = classify_application(e)
+        if result["status"] == "inventory":
+            # docs/109: the same judgment applied by the same family
+            # in the same situation is one observed unit, however
+            # many times the row is replayed (measured: 2 rows -> 2).
+            key = tuple(str(e.get(k) or "").strip().casefold() for k in
+                        ("judgment_id", "applier_family",
+                         "applied_situation"))
+            if key in seen_units:
+                duplicates += 1
+                result = {"status": "record_only",
+                          "reasons": ["duplicate observed unit"]}
+            else:
+                seen_units.add(key)
         counts[result["status"]] += 1
         if result["status"] == "inventory":
             by_constant[e["constant"]] += 1
-        if e.get("owner_minutes") is not None:
-            owner_minutes.append(e["owner_minutes"])
-        if e.get("owner_minutes_saved_measured") is not None:
-            saved_minutes.append(e["owner_minutes_saved_measured"])
+        for field, bucket in (("owner_minutes", owner_minutes),
+                              ("owner_minutes_saved_measured",
+                               saved_minutes)):
+            value = e.get(field)
+            if value is None:
+                continue
+            # Negative/non-numeric minutes are not a measurement
+            # (measured: -500 summed as owner time); unmeasured.
+            if isinstance(value, bool) or \
+                    not isinstance(value, (int, float)) or value < 0:
+                invalid_minutes += 1
+            else:
+                bucket.append(value)
     total = len(entries)
     return {
         "entries": total,
+        "duplicate_units": duplicates,
+        "invalid_minutes": invalid_minutes,
         **counts,
         "inventory_by_constant": by_constant,
         "detached_share": (counts["detached"] / total) if total else None,

@@ -36,6 +36,28 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(classify_application(
             dict(GOOD, outcome="unknown"))["status"], "record_only")
 
+    def test_canonical_identity_evasions_are_record_only(self):
+        # docs/109 measured shapes, all previously "inventory".
+        for override in ({"author_family": None},
+                         {"judgment_id": None},
+                         {"applier_family": "Self"},
+                         {"applier_family": "self "},
+                         {"applier_family": "Owner"},
+                         {"verifier_family": " owner"},
+                         {"verifier_family": "EXTERNAL"},
+                         {"applied_situation": " Chat-A "}):
+            self.assertEqual(classify_application(
+                dict(GOOD, **override))["status"], "record_only",
+                override)
+
+    def test_duplicate_unit_and_negative_minutes(self):
+        s = ledger_summary([GOOD, dict(GOOD),
+                            dict(GOOD, applied_situation="chat-c",
+                                 owner_minutes=-500)])
+        self.assertEqual((s["inventory"], s["duplicate_units"]), (2, 1))
+        self.assertIsNone(s["owner_minutes_total"])
+        self.assertEqual(s["invalid_minutes"], 1)
+
     def test_summary_unmeasured_owner_time_is_none(self):
         s = ledger_summary([GOOD, dict(GOOD, constant=None)])
         self.assertEqual((s["inventory"], s["detached"]), (1, 1))
