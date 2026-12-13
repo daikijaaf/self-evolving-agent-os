@@ -601,3 +601,13 @@ families, unknown_tasks exactly True; invalid rejects as
 unmeasured, never adopt/rollback. Alias families evade,
 undecided. Unknown-task advantage still unmeasured; proof 31
 held; Update, not Evolution.
+
+## Proxy label integrity (v1.116, docs/113)
+claim_allowed canonicalizes metric/evidence identity (strip,
+casefold, hyphen/space to underscore): "Human_Gold" with proxy
+evidence allowed before, as did n=NaN/inf/True/0.5. Now n must be
+a positive non-bool int. score_proxy dedupes identical rows
+(same row x5 counted n=5/tp=5 before), raises on conflicting
+duplicates and invalid kinds; blank id/labeler refused.
+Caller-asserted human_gold provenance still believed, undecided;
+proof 31 held; Update, not Evolution.

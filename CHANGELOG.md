@@ -1,3 +1,15 @@
+## 1.116.0
+- Proxy label integrity (docs/113): the guard keeping owner-proxy
+  labels from raising human metrics was spelling-keyed, measured:
+  "Human_Gold", " human_gold " and "human-gold" with proxy evidence
+  all allowed; n=NaN/inf/True/0.5 all counted as evidence; the same
+  proxy row counted five times (n=5, tp=5); invalid kinds scored
+  instead of refused; duplicate ids last-won; blank id/labeler
+  accepted. Now metric/evidence canonicalize, n must be a positive
+  non-bool int, identical duplicates count once, conflicts raise.
+  Caller-asserted human_gold provenance still believed, undecided.
+  Degrees held soul 81 / vessel 90 / proof 31. Update, not Evolution.
+
 ## 1.115.0
 - Adoption gate integrity (docs/112): the Evolution adoption gate
   adopted on invalid shapes, measured 10/10: NaN before/after (a
