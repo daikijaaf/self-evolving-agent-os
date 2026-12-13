@@ -144,3 +144,57 @@ class TestCycleGovernor(unittest.TestCase):
             r = cycle_governor(proposal, ("detached", "detached"))
             self.assertEqual(r["decision"], "block", proposal)
             self.assertEqual(r["accounting"]["status"], "detached")
+
+
+class TestClosureAudit(unittest.TestCase):
+    P = {"constant": "user", "proof_hole": "same hole forever",
+         "proof_measurement": "count x",
+         "proof_falsifier": "x unchanged"}
+
+    def test_missing_outcome_is_unclosed_not_closed(self):
+        from modules.inventory import closure_audit
+        for outcome in (None, {}, {"measurement_result": "x=3"},
+                        {"falsifier_triggered": False},
+                        {"measurement_result": " ",
+                         "falsifier_triggered": False}):
+            r = closure_audit(self.P, outcome)
+            self.assertEqual(r["status"], "unclosed_unmeasured", outcome)
+            self.assertEqual(r["proof"], 0.31)
+
+    def test_closed_and_falsified(self):
+        from modules.inventory import closure_audit
+        r = closure_audit(self.P, {"measurement_result": "x 3->1",
+                                   "falsifier_triggered": False})
+        self.assertEqual(r["status"], "closed")
+        r = closure_audit(self.P, {"measurement_result": "x unchanged",
+                                   "falsifier_triggered": True})
+        self.assertEqual(r["status"], "falsified")
+
+    def test_detached_proposal_not_auditable(self):
+        from modules.inventory import closure_audit
+        r = closure_audit({"constant": "user", "proof_hole": "x"},
+                          {"measurement_result": "done",
+                           "falsifier_triggered": False})
+        self.assertEqual(r["status"], "not_auditable")
+
+    def test_unclosed_hole_cannot_repeat_as_exemption(self):
+        # Measured before docs/97: identical proposal allowed 3/3
+        # after two detached cycles, forever.
+        from modules.inventory import closure_audit, cycle_governor
+        audit = closure_audit(self.P, None)
+        r = cycle_governor(self.P, ("detached", "detached"), [audit])
+        self.assertEqual(r["decision"], "block")
+        closed = closure_audit(self.P, {"measurement_result": "x 3->1",
+                                        "falsifier_triggered": False})
+        r = cycle_governor(self.P, ("detached", "detached"), [closed])
+        self.assertEqual(r["decision"], "allow")
+
+    def test_falsified_repeat_needs_new_commitment(self):
+        from modules.inventory import closure_audit, cycle_governor
+        audit = closure_audit(self.P, {"measurement_result": "same",
+                                       "falsifier_triggered": True})
+        self.assertEqual(cycle_governor(self.P, (), [audit])["decision"],
+                         "block")
+        changed = {**self.P, "proof_measurement": "count y instead"}
+        self.assertEqual(
+            cycle_governor(changed, (), [audit])["decision"], "allow")

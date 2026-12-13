@@ -518,3 +518,13 @@ hole. Fields are a pre-registered commitment, not proof;
 post-cycle closure audit is undecided. Backtest 130 subjects:
 detached lower bound 12.3%, unclassified unmeasured, inventory
 0, proof 31 held. Update, not Evolution.
+
+## Closure audit (v1.100, docs/97)
+Pre-registered measurement/falsifier (docs/96) are audited after
+the cycle: closure_audit returns closed / falsified /
+unclosed_unmeasured (missing outcome is unmeasured, never closed
+or failed) / not_auditable. cycle_governor blocks repeating an
+unclosed hole, or a falsified hole under the identical commitment;
+a changed measurement/falsifier is a new commitment. Self-reported
+closure is same-family proxy: never raises proof, never counts
+inventory. Proof 31 held; Update, not Evolution.

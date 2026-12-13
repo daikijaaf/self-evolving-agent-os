@@ -1,3 +1,13 @@
+## 1.100.0
+- Post-cycle closure audit (docs/97): closure_audit checks a finished
+  cycle against its pre-registered measurement/falsifier (closed /
+  falsified / unclosed_unmeasured / not_auditable); cycle_governor
+  blocks repeating an unclosed hole or a falsified identical
+  commitment. Identical repeat measured allowed before, blocked
+  after. Backtest 131 subjects: detached lower bound 12.2%,
+  unclassified unmeasured. Same-family proxy, inventory 0, proof 31
+  held. Update, not Evolution.
+
 ## 1.99.0
 - Falsifiable proof hole (docs/96): a proof_hole claim now needs
   proof_measurement and proof_falsifier, and inventory_units must

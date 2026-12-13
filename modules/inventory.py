@@ -193,7 +193,7 @@ def history_backtest(subjects):
 # no constant, or neither an inventory unit nor a proof hole, is
 # blocked, not recorded detached afterwards. Unclassified history
 # stays unmeasured: it neither blocks nor allows by itself.
-def cycle_governor(proposed, prior_statuses=()):
+def cycle_governor(proposed, prior_statuses=(), prior_audits=()):
     """Decide allow/block before a cycle starts.
 
     proposed: same keys as cycle_accounting. prior_statuses:
@@ -204,6 +204,25 @@ def cycle_governor(proposed, prior_statuses=()):
     """
     accounting = cycle_accounting(proposed)
     reasons = list(accounting["problems"])
+    # docs/97: repeating a hole whose last audit is unclosed, or
+    # falsified under the identical measurement/falsifier, reuses
+    # one commitment as perpetual exemption. Close it, or change
+    # the commitment, first.
+    hole = (proposed.get("proof_hole") or "").strip() \
+        if isinstance(proposed.get("proof_hole"), str) else ""
+    for audit in reversed(list(prior_audits)):
+        if hole and (audit.get("proof_hole") or "").strip() == hole:
+            if audit.get("status") == "unclosed_unmeasured":
+                reasons.append("same proof hole unclosed from a "
+                               "prior cycle: report its measurement "
+                               "before repeating it")
+            elif audit.get("status") == "falsified" and \
+                    audit.get("measurement") == proposed.get("proof_measurement") and \
+                    audit.get("falsifier") == proposed.get("proof_falsifier"):
+                reasons.append("same proof hole falsified under the "
+                               "identical commitment: change the "
+                               "measurement or falsifier")
+            break
     recent = list(prior_statuses)[-2:]
     if len(recent) == 2 and all(s == "detached" for s in recent) \
             and not proposed.get("proof_hole"):
@@ -212,3 +231,39 @@ def cycle_governor(proposed, prior_statuses=()):
     return {"decision": "block" if reasons else "allow",
             "reasons": reasons, "accounting": accounting,
             "proof": PROOF}
+
+
+# --- Post-cycle closure audit (docs/97) ---
+# docs/96 made a hole claim carry measurement+falsifier, but
+# nothing checked afterwards: the identical proposal was allowed
+# indefinitely, including as empty-spin exemption. Closure is
+# still same-family self-report, so it never raises proof; it
+# only makes an unclosed commitment visible and non-repeatable.
+def closure_audit(proposed, outcome=None):
+    """Audit one finished cycle against its pre-registered claim.
+
+    outcome keys: measurement_result (str), falsifier_triggered
+    (bool). Missing outcome/result/flag is unclosed_unmeasured,
+    never closed (docs/91). A proposal that was itself detached
+    is not_auditable: there was no commitment to close.
+    """
+    accounting = cycle_accounting(proposed or {})
+    hole = accounting["proof_hole"]
+    base = {"proof_hole": hole, "proof": PROOF,
+            "measurement": (proposed or {}).get("proof_measurement"),
+            "falsifier": (proposed or {}).get("proof_falsifier")}
+    if accounting["status"] != "accounted" or not hole:
+        return {**base, "status": "not_auditable",
+                "reasons": accounting["problems"] or ["no proof hole"]}
+    outcome = outcome or {}
+    result = outcome.get("measurement_result")
+    triggered = outcome.get("falsifier_triggered")
+    if not (isinstance(result, str) and result.strip()) \
+            or not isinstance(triggered, bool):
+        return {**base, "status": "unclosed_unmeasured",
+                "reasons": ["measurement result or falsifier flag "
+                            "not reported"]}
+    if triggered:
+        return {**base, "status": "falsified",
+                "reasons": ["pre-registered falsifier triggered"]}
+    return {**base, "status": "closed", "reasons": []}
