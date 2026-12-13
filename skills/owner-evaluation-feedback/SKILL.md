@@ -43,3 +43,15 @@ proxy tier. Private data never goes to free routes.
 ## Implementation status
 supervisor integration. Playbook governs judgment; runnable helpers are tripwires and
 bookkeeping, not understanding. Gaps stated, not papered over.
+
+## Declarative extractor and brain replaceability (v1.102, docs/99)
+Extraction gold is declarative, not marker-shaped: a marker-only
+extractor scored recall 0/48. Use modules/declarative_extractor.py:
+deterministic declarative fallback with explicit abstention, plus a
+replaceable brain adapter whose label is validated against KINDS and
+whose invalid output or exception falls back, source and brain_id
+recorded. No capability may depend on one hosted model's behaviour
+without this measured fallback. Score only against a frozen gold set
+(SHA-256 recorded before scoring; score_frozen refuses a retuned
+set). Synthetic scores are harness checks, never capability claims;
+the proof hole closes only on new frozen human gold scored once.

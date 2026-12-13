@@ -1,0 +1,6 @@
+{
+ "set": "declarative-synthetic-gold",
+ "n": 28,
+ "sha256": "4749997ef635efced8fe859e41ef38714826f4096c5a297f2e9ddcfd6eb16581",
+ "note": "Synthetic harness check only; not human gold, not proof. Real proof hole: score once on new frozen human gold."
+}

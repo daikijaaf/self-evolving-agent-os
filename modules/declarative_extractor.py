@@ -1,0 +1,112 @@
+"""Brain-replaceable declarative extractor prototype. Stdlib only.
+
+Root cause it addresses (docs/98): the marker-type extractor scored
+recall 0/48 because all gold items were declarative sentences with no
+utterance markers. Premise attacked: "an LLM extractor fixes this" --
+without a frozen gold set and a scoring contract it only moves the
+definition, and a capability bound to one hosted model violates the
+core-migration direction (OS code is the core, brains are replaceable).
+
+Design: a deterministic declarative fallback (no model at all) plus a
+brain adapter. Any callable text -> label (or {"kind": label}) may act
+as a brain; its output is validated against KINDS, and invalid output
+or an exception falls back to the declarative extractor, with the
+source recorded. No capability depends on one brain's behaviour.
+
+Scoring refuses a gold set whose SHA-256 differs from the frozen hash
+recorded before scoring, so a scored set cannot be silently retuned.
+Synthetic scores here are a harness check, not proof on real data:
+the real proof hole stays open until scored once on new frozen
+human gold. Unmeasured stays unmeasured, never zero-claimed.
+"""
+from __future__ import annotations
+import hashlib, json, re
+
+KINDS = ("action", "decision", "question", "risk", "commitment",
+         "watchlist", "none")
+
+# Declarative cues (EN/JA): statements of fact about work state, not
+# utterance markers ("please", "TODO:"). Order matters: commitment and
+# decision before generic action, question before risk.
+_CUES = (
+    ("question", r"(\?|？|未定|要確認|どうするか|whether to|unclear (if|whether)|open question)"),
+    ("commitment", r"(約束|引き受け|担当する|までに(提出|完了|送付)|i will deliver|committed to|promised|deadline is)"),
+    ("decision", r"(決定した|決まった|採用する|見送る|decided|decision is|approved|rejected the)"),
+    ("risk", r"(リスク|遅延の恐れ|懸念|risk of|might miss|at risk|blocker)"),
+    ("watchlist", r"(様子見|監視|ウォッチ|watch(ing)? (for|list)|monitor(ing)?\b|keep an eye)"),
+    ("action", r"(実施する|対応中|作業中|進めている|is (being|now) (done|handled)|in progress|working on|scheduled for)"),
+)
+_COMPILED = tuple((k, re.compile(p, re.IGNORECASE)) for k, p in _CUES)
+
+
+def extract_declarative(text):
+    """Deterministic fallback. Returns (kind, source). Abstains as
+    'none' when no declarative cue matches; never guesses."""
+    t = (text or "").strip()
+    if not t:
+        return "none", "declarative_empty"
+    for kind, pat in _COMPILED:
+        if pat.search(t):
+            return kind, "declarative"
+    return "none", "declarative_abstain"
+
+
+def extract(text, brain=None, brain_id=None):
+    """Extract with an optional replaceable brain.
+
+    brain: callable(text) -> label str or {"kind": label}. Invalid
+    label, wrong type, or exception -> declarative fallback, recorded
+    in source as brain_fallback:<reason>. brain_id is recorded so a
+    score can never be attributed to an unnamed model.
+    """
+    if brain is None:
+        kind, source = extract_declarative(text)
+        return {"kind": kind, "source": source, "brain_id": None}
+    try:
+        out = brain(text)
+    except Exception as exc:  # brain failure must not break the core
+        kind, _ = extract_declarative(text)
+        return {"kind": kind, "source": "brain_fallback:exception",
+                "brain_id": brain_id, "error": type(exc).__name__}
+    label = out.get("kind") if isinstance(out, dict) else out
+    if label not in KINDS:
+        kind, _ = extract_declarative(text)
+        return {"kind": kind, "source": "brain_fallback:invalid_label",
+                "brain_id": brain_id}
+    return {"kind": label, "source": "brain", "brain_id": brain_id}
+
+
+def gold_hash(rows):
+    canon = json.dumps(rows, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+
+
+def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
+    """Score once against a frozen gold set.
+
+    rows: [{"id","line","gold"}]. Refuses (ValueError) if the set no
+    longer matches frozen_hash: retuning after seeing gold must use a
+    new set and a new hash, never edit the scored one.
+    """
+    if gold_hash(rows) != frozen_hash:
+        raise ValueError("gold set does not match frozen hash; "
+                         "refusing to score a retuned set")
+    tp = fp = fn = exact = fallbacks = 0
+    for r in rows:
+        res = extract(r["line"], brain=brain, brain_id=brain_id)
+        p, g = res["kind"], r["gold"]
+        fallbacks += res["source"].startswith("brain_fallback")
+        exact += p == g
+        if g != "none" and p == g:
+            tp += 1
+        elif p != "none" and p != g:
+            fp += 1
+        if g != "none" and p != g:
+            fn += 1
+    prec = tp / (tp + fp) if tp + fp else None
+    rec = tp / (tp + fn) if tp + fn else None
+    return {"n": len(rows), "exact_match": exact, "tp": tp, "fp": fp,
+            "fn": fn, "fallbacks": fallbacks,
+            "precision": round(prec, 4) if prec is not None else None,
+            "recall": round(rec, 4) if rec is not None else None,
+            "brain_id": brain_id, "frozen_hash": frozen_hash}

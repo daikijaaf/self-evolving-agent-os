@@ -1,3 +1,17 @@
+## 1.102.0
+- Declarative extractor prototype, brain-replaceable (docs/99):
+  deterministic EN/JA declarative fallback with explicit abstention
+  plus a validated brain adapter (any callable; invalid label or
+  exception falls back, source and brain_id recorded), addressing
+  the 0/48 definition mismatch without binding the core to one
+  hosted model. score_frozen refuses a gold set whose SHA-256
+  differs from the frozen hash. Synthetic set 28 items scores
+  28/28 as a harness check only (cues co-authored, circular);
+  paraphrase without cues abstains, recorded as a limit. Real
+  recall unmeasured until scored once on new frozen human gold.
+  Inventory 0, soul 81 / vessel 90 / proof 31 held. Update, not
+  Evolution.
+
 ## 1.101.0
 - Parallel evidence intake and core migration direction (docs/98):
   framework pilot 480 executions / 960 judgments (full 60.0%, best

@@ -1,0 +1,28 @@
+{"id": "s01", "line": "会議の結論は来週の月曜に決まった。", "gold": "decision"}
+{"id": "s02", "line": "The vendor was approved for the spring launch.", "gold": "decision"}
+{"id": "s03", "line": "新しい料金プランを採用する方針である。", "gold": "decision"}
+{"id": "s04", "line": "その提案は見送ることになった。", "gold": "decision"}
+{"id": "s05", "line": "金曜までに提出する約束になっている。", "gold": "commitment"}
+{"id": "s06", "line": "I will deliver the report by Thursday.", "gold": "commitment"}
+{"id": "s07", "line": "契約書の確認は私が担当する。", "gold": "commitment"}
+{"id": "s08", "line": "The deadline is the end of March.", "gold": "commitment"}
+{"id": "s09", "line": "納期遅延の恐れが高まっている。", "gold": "risk"}
+{"id": "s10", "line": "There is a risk of churn in this segment.", "gold": "risk"}
+{"id": "s11", "line": "予算超過への懸念が残っている。", "gold": "risk"}
+{"id": "s12", "line": "The migration is at risk this quarter.", "gold": "risk"}
+{"id": "s13", "line": "競合の価格変更は様子見の対象である。", "gold": "watchlist"}
+{"id": "s14", "line": "We are watching for the regulator announcement.", "gold": "watchlist"}
+{"id": "s15", "line": "為替の動きを監視している。", "gold": "watchlist"}
+{"id": "s16", "line": "Keep an eye on the renewal date.", "gold": "watchlist"}
+{"id": "s17", "line": "移行作業は現在対応中である。", "gold": "action"}
+{"id": "s18", "line": "The audit is in progress this week.", "gold": "action"}
+{"id": "s19", "line": "新機能の検証を進めている。", "gold": "action"}
+{"id": "s20", "line": "The review is scheduled for Tuesday.", "gold": "action"}
+{"id": "s21", "line": "最終承認が誰かは未定である。", "gold": "question"}
+{"id": "s22", "line": "It is unclear whether to renew the contract.", "gold": "question"}
+{"id": "s23", "line": "予算の配分はどうするか決まっていない。", "gold": "question"}
+{"id": "s24", "line": "Whether to hire remains an open question.", "gold": "question"}
+{"id": "s25", "line": "今日は晴れている。", "gold": "none"}
+{"id": "s26", "line": "The office is on the third floor.", "gold": "none"}
+{"id": "s27", "line": "昼食は近くの店で取った。", "gold": "none"}
+{"id": "s28", "line": "She joined the company in 2020.", "gold": "none"}
