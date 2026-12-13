@@ -72,3 +72,27 @@ class TestInventory(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestHistoryBacktest(unittest.TestCase):
+    def test_gate_subject_is_detached_even_if_proof_mentioned(self):
+        from modules.inventory import classify_commit_subject
+        self.assertEqual(
+            classify_commit_subject("skill-sync x: proof held"),
+            "gate_hardening_detached")
+
+    def test_bounds_and_unclassified(self):
+        from modules.inventory import history_backtest
+        r = history_backtest(["skill-sync a", "proof backtest b",
+                              "observer core", "random feature"])
+        self.assertEqual(r["commits"], 4)
+        self.assertEqual(r["detached_share_lower_bound"], 0.25)
+        self.assertEqual(r["accounted_share_upper_bound"], 0.5)
+        self.assertEqual(r["unclassified_unmeasured"], 1)
+        self.assertEqual(r["inventory_units"], 0)
+        self.assertEqual(r["proof"], 0.31)
+
+    def test_empty_history_unmeasured(self):
+        from modules.inventory import history_backtest
+        r = history_backtest([])
+        self.assertIsNone(r["detached_share_lower_bound"])

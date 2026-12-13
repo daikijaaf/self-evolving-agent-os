@@ -121,3 +121,47 @@ def cycle_accounting(cycle):
         "owner_time_measured": cycle.get("owner_minutes") is not None,
         "rejected_queue": rejected_queue,
     }
+
+
+# --- History backtest (docs/94): detached share, measured as bounds ---
+# Subject keywords are a proxy for intent, authored by the same family
+# being measured, so this never counts inventory and never raises
+# proof. Gate-hardening share is a lower bound on detached work
+# (docs/87/88 name it detached); proof/problem shares are an upper
+# bound on accounted work (a subject can mention proof while closing
+# no hole). Unclassified stays unmeasured, never silently detached.
+_GATE = ("skill-sync",)
+_PROOF = ("backtest", "proof", "holdout", "gold", "blind", "measured")
+_PROBLEM = ("problem", "contradiction", "observer", "inventory",
+            "derivative", "purpose-function", "vision-definition")
+
+
+def classify_commit_subject(subject):
+    s = (subject or "").lower()
+    if any(k in s for k in _GATE):
+        return "gate_hardening_detached"
+    if any(k in s for k in _PROBLEM):
+        return "problem_statement"
+    if any(k in s for k in _PROOF):
+        return "proof_measurement"
+    return "unclassified_unmeasured"
+
+
+def history_backtest(subjects):
+    counts = {"gate_hardening_detached": 0, "problem_statement": 0,
+              "proof_measurement": 0, "unclassified_unmeasured": 0}
+    for s in subjects:
+        counts[classify_commit_subject(s)] += 1
+    total = len(subjects)
+    return {
+        "commits": total,
+        **counts,
+        # Bounds, not point claims (same-family proxy, docs/94).
+        "detached_share_lower_bound":
+            counts["gate_hardening_detached"] / total if total else None,
+        "accounted_share_upper_bound":
+            (counts["problem_statement"] + counts["proof_measurement"])
+            / total if total else None,
+        "inventory_units": 0,  # subjects record no third-party use
+        "proof": PROOF,
+    }

@@ -1,3 +1,10 @@
+## 1.97.0
+- Detached share backtest (docs/94): history_backtest bounds the
+  detached share over all 128 commits (gate-hardening lower bound
+  12.5%, last-30 53.3%; accounted upper bound 31.25%;
+  unclassified unmeasured, never silently detached). Same-family
+  keyword proxy, inventory 0, proof 31 held. Update, not Evolution.
+
 ## 1.96.0
 - Contradiction classes (docs/93): owner-approved sorting of
   contradictions into A resolved by definition split (6),

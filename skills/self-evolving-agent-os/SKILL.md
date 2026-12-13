@@ -487,3 +487,12 @@ trainable; record the cut and what fell; language descends and
 changes nonverbal form; silence is a reception form. Records
 claiming judgment must state their cut or claim strength caps.
 Proof 31 held; Update, not Evolution.
+
+## Detached share backtest (v1.97, docs/94)
+history_backtest in modules/inventory.py measures detached share
+over commit subjects as bounds only: gate-hardening subjects are
+detached lower bound (16/128 = 12.5% full history, 16/30 = 53.3%
+last 30), proof/problem subjects are accounted upper bound,
+unclassified stays unmeasured. Same-family keyword proxy: never
+inventory, never raises proof 31. Gate hardening is not a default
+cycle filler; it must name an inventory unit or proof hole.
