@@ -799,3 +799,15 @@ latency finite >= 0 (negative inflated throughput), rate_limit a
 positive int or None (NaN silently disabled the simulated limit
 while still labeling it simulated). Proof 31 held; Update, not
 Evolution.
+
+## Proof-actions integrity (v1.135, docs/132)
+A failed measurement never reads as a good score: calibration
+error was 0.0 (perfect) for NaN/out-of-range probabilities and
+bins <= 0; wilson returned (0, 1) for NaN and an inverted
+interval for negative n; eligibility accepted "no" horizons,
+blank due dates, and respelled circular basis; field yields
+exceeded 1; proof degree reached 500 and -70. Measurement
+functions now raise on degenerate shapes, eligibility takes the
+safest verdict with canonical basis identity, frozen suites
+refuse duplicates and post-freeze mutation. Proof 31 held;
+Update, not Evolution.

@@ -1,3 +1,15 @@
+## 1.135.0
+- Proof-actions integrity (docs/132): calibration_error returned
+  0.0, perfect calibration, for NaN probabilities, p above 1, and
+  bins <= 0, because degenerate pairs fell in no bucket;
+  wilson(NaN, n) returned (0, 1) and negative n an inverted
+  interval; eligibility accepted horizon_passed="no", a blank due
+  date, and respelled circular basis; field_trace yields exceeded
+  1; proof_degree reported 500 and -70. Now finite non-bool
+  guards with range checks, canonical basis identity, duplicate
+  and mutated frozen suites refused. Proof 31 held; Update, not
+  Evolution.
+
 ## 1.134.0
 - Inventory identity integrity (docs/131): zero-width and
   fullwidth respellings evaded same-family/owner checks in
