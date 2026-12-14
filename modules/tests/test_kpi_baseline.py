@@ -69,3 +69,45 @@ class Analytics7Test(unittest.TestCase):
         self.assertEqual(d["acceleration"], [-4, 6])
         self.assertTrue(kb.accumulation_check([1, 3, 3, 9])["monotonic"])
         self.assertFalse(kb.accumulation_check([1, 3, 2])["monotonic"])
+
+
+class KpiIntegrityTest(unittest.TestCase):
+    """docs/128: unmeasured shapes never read as measured."""
+
+    def test_rate_invalid_shapes_raise(self):
+        for num, den in [(float("nan"), 10), (10, float("inf")), (-5, 10),
+                         (15, 10), (True, True), ("5", 10)]:
+            with self.assertRaises(ValueError):
+                kb.rate(num, den)
+        self.assertEqual(kb.rate(8, 10), 0.8)
+        self.assertIsNone(kb.rate(None, 10))
+
+    def test_kpi_report_invalid_values_raise(self):
+        for measured in [{"extractor_recall": float("nan")},
+                         {"extractor_recall": "high"},
+                         {"owner_decision_backlog": True},
+                         {"owner_decision_backlog": -3},
+                         {"auto_recovery_rate": 1.5},
+                         {"typo_kpi": 0.9}]:
+            with self.assertRaises(ValueError):
+                kb.kpi_report(measured)
+
+    def test_funnel_cluster_series_invalid_raise(self):
+        with self.assertRaises(ValueError):
+            kb.funnel_check([("a", 100), ("b", float("nan"))])
+        with self.assertRaises(ValueError):
+            kb.funnel_check([("a", 100), (" A ", 50)])
+        with self.assertRaises(ValueError):
+            kb.cluster_check({"x": -5, "y": 10})
+        with self.assertRaises(ValueError):
+            kb.derivative([1, float("nan"), 3])
+        with self.assertRaises(ValueError):
+            kb.accumulation_check([1, float("nan"), 0])
+
+    def test_ablation_and_recovery_invalid_raise(self):
+        with self.assertRaises(ValueError):
+            kb.ablation_plan("cost")
+        with self.assertRaises(ValueError):
+            kb.ablation_plan(["a", "A"])
+        with self.assertRaises(ValueError):
+            kb.recovery_test({"x": float("nan")})

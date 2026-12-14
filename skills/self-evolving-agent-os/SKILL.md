@@ -762,3 +762,12 @@ competition/judge gates refuse NaN/inf evidence and respelled
 same-family judges; parallel_plan max_workers is a positive
 int (0 looped forever), ids unique, depends_on a list. Alias
 families undecided; proof 31 held; Update, not Evolution.
+
+## KPI baseline integrity (v1.131, docs/128)
+Measured means measured: kpi_report refuses NaN/"high"/True/
+negative values and typo'd KPI names (silently dropped before);
+rate raises on NaN/negative/>1 shapes, None stays unmeasured;
+funnel/cluster/derivative/accumulation raise on NaN or negative
+counts (NaN accumulation read monotonic); ablation_plan takes a
+list of unique names, not a bare string. Proof 31 held; Update,
+not Evolution.

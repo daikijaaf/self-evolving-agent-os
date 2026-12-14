@@ -1,3 +1,12 @@
+## 1.131.0
+- KPI baseline integrity (docs/128): kpi_report marked NaN/"high"/
+  True/-3 values "measured" and silently dropped typo'd KPI names;
+  rate returned NaN/-0.5/1.5; funnel NaN stage became bottleneck
+  with no violation; accumulation [1, NaN, 0] read monotonic;
+  ablation_plan("cost") planned per character. Now finite non-bool
+  guards, rate KPIs in [0,1], unknown names raise. Proof 31 held;
+  Update, not Evolution.
+
 ## 1.130.0
 - Acceleration claim integrity (docs/127): evolution_cycle
   claimed evolution for evidence="no", holes True/1.5, minutes

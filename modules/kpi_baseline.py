@@ -8,6 +8,7 @@ loops (autonomy, execution, learning, evolution).
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 
@@ -36,16 +37,69 @@ BASELINE_V162 = {
     "owner_decision_backlog": 45,
 }
 
+# KPIs that are subset rates: value must lie in [0, 1].
+RATE_KPIS = {
+    "task_completion_no_intervention",
+    "autonomous_discovery_valid_rate",
+    "extractor_recall",
+    "dangerous_decision_block_rate",
+    "auto_recovery_rate",
+    "unknown_task_success_rate",
+}
+
+
+def _finite(value, name):
+    """Finite, non-bool number or raise. NaN is a failed measurement,
+    never a measured value (docs/91, docs/128)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    return value
+
+
+def _count(value, name):
+    _finite(value, name)
+    if value < 0:
+        raise ValueError(f"{name} must be >= 0, got {value!r}")
+    return value
+
 
 def rate(numerator, denominator):
-    """Rate with honest unknown: no denominator means unmeasured."""
-    if not denominator:
+    """Rate with honest unknown: no denominator means unmeasured.
+
+    Invalid shapes raise instead of returning a number: NaN/inf,
+    bools, negatives, and numerator > denominator (a subset rate
+    above 1 is a counting error, not a measurement).
+    """
+    if numerator is None or denominator is None:
         return None
+    _count(numerator, "numerator")
+    _count(denominator, "denominator")
+    if denominator == 0:
+        return None
+    if numerator > denominator:
+        raise ValueError(
+            f"numerator {numerator!r} exceeds denominator {denominator!r}")
     return numerator / denominator
 
 
 def kpi_report(measured):
-    """Merge measured values over baseline; unknown stays None."""
+    """Merge measured values over baseline; unknown stays None.
+
+    Unknown KPI names raise: a typo'd key silently dropped would
+    read as unmeasured forever. Values must be finite, non-bool,
+    >= 0, and <= 1 for rate KPIs; NaN/"high"/True never read as
+    "measured".
+    """
+    unknown = set(measured) - set(KPI_DEFINITIONS)
+    if unknown:
+        raise ValueError(f"unknown KPI names: {sorted(unknown)!r}")
+    for name, value in measured.items():
+        if value is None:
+            continue
+        _count(value, name)
+        if name in RATE_KPIS and value > 1:
+            raise ValueError(f"{name} is a rate, must be <= 1, got {value!r}")
     report = {}
     for name, definition in KPI_DEFINITIONS.items():
         value = measured.get(name, BASELINE_V162.get(name))
@@ -56,6 +110,16 @@ def kpi_report(measured):
 
 def ablation_plan(components):
     """One-component-off plan; keep only if removal measurably hurts."""
+    if isinstance(components, (str, bytes)):
+        raise ValueError("components must be a list of names, not a string")
+    seen = set()
+    for c in components:
+        if not isinstance(c, str) or not c.strip():
+            raise ValueError(f"component must be a non-blank string, got {c!r}")
+        key = c.strip().casefold()
+        if key in seen:
+            raise ValueError(f"duplicate component: {c!r}")
+        seen.add(key)
     return [{"component": c, "action": "disable", "keep_if": "unknown-task metric drops beyond noise",
              "delete_if": "metric unchanged or improves"} for c in components]
 
@@ -65,7 +129,7 @@ def recovery_test(state, directory=None):
     directory = directory or tempfile.mkdtemp()
     path = os.path.join(directory, "state.json")
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump(state, fh, sort_keys=True)
+        json.dump(state, fh, sort_keys=True, allow_nan=False)
     del state  # session loss
     with open(path, encoding="utf-8") as fh:
         restored = json.load(fh)
@@ -82,6 +146,16 @@ def funnel_check(stages):
     """
     names = [name for name, _ in stages]
     counts = [count for _, count in stages]
+    seen = set()
+    for name, count in stages:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"stage name must be non-blank, got {name!r}")
+        key = name.strip().casefold()
+        if key in seen:
+            raise ValueError(f"duplicate stage name: {name!r}")
+        seen.add(key)
+        if count is not None:
+            _count(count, f"stage {name!r} count")
     conversions, violations = [], []
     for i in range(1, len(stages)):
         prev, cur = counts[i - 1], counts[i]
@@ -111,6 +185,8 @@ def cluster_check(counts):
     clusters describe nothing. Top-share near 1 means one bucket
     swallows everything. Both are reported, neither is scored.
     """
+    for name, count in counts.items():
+        _count(count, f"cluster {name!r} count")
     total = sum(counts.values())
     if not total:
         return {"clusters": 0, "total": 0, "singleton_rate": None,
@@ -125,6 +201,9 @@ def cluster_check(counts):
 
 def derivative(series):
     """Per-period deltas and acceleration; None where unmeasured."""
+    for value in series:
+        if value is not None:
+            _finite(value, "series value")
     deltas = [None if a is None or b is None else b - a
               for a, b in zip(series, series[1:])]
     accel = [None if a is None or b is None else b - a
@@ -133,7 +212,14 @@ def derivative(series):
 
 
 def accumulation_check(cumulative):
-    """Cumulative series must never decrease; decreases are violations."""
+    """Cumulative series must never decrease; decreases are violations.
+
+    NaN raises: comparisons against NaN are all False, so a NaN
+    hole previously read as monotonic=True.
+    """
+    for value in cumulative:
+        if value is not None:
+            _finite(value, "cumulative value")
     violations = [i for i in range(1, len(cumulative))
                   if cumulative[i] is not None
                   and cumulative[i - 1] is not None
