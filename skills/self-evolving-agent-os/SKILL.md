@@ -811,3 +811,13 @@ functions now raise on degenerate shapes, eligibility takes the
 safest verdict with canonical basis identity, frozen suites
 refuse duplicates and post-freeze mutation. Proof 31 held;
 Update, not Evolution.
+
+## Soul-evolution proxy integrity (v1.136, docs/133)
+A failed measurement never reads as soul compliance:
+compliance_proxy returned 1.1 (negative corrections), -1.0
+(corrections above events), NaN, and 1.0 perfect compliance
+for events=inf; the mutable REGISTER global let any caller
+rewrite recorded corrections to 0. Counts are now non-bool
+ints with corrections<=events, zero events is unmeasured,
+REGISTER is read-only, duplicate gate claims are refused.
+Degree 81 and proof 31 held; Update, not Evolution.

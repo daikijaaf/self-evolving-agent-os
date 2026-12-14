@@ -1,3 +1,16 @@
+## 1.136.0
+- Soul-evolution proxy integrity (docs/133): compliance_proxy
+  returned 1.1 for negative corrections, -1.0 for corrections
+  above events, NaN for NaN corrections, and 1.0 perfect
+  compliance for events=inf; events=0 crashed; the mutable
+  REGISTER global let any caller rewrite recorded corrections
+  to 0; owner_link_proxy echoed negative/NaN counts;
+  gate_pass_rate crashed on bare-string/non-dict claims and
+  double-counted duplicate claims. Now counts are non-bool
+  ints with corrections<=events, zero events is unmeasured,
+  REGISTER is read-only, duplicates refused. Degree 81 and
+  proof 31 held; Update, not Evolution.
+
 ## 1.135.0
 - Proof-actions integrity (docs/132): calibration_error returned
   0.0, perfect calibration, for NaN probabilities, p above 1, and
