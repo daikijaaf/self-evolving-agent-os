@@ -76,5 +76,59 @@ class TestAcceleration(unittest.TestCase):
         self.assertIsNone(A.fastest_cycle([skip])["fastest"])
 
 
+    def test_degenerate_shapes_do_not_claim(self):
+        nan, inf = float("nan"), float("inf")
+        ok = {"id": "a", "evidence": True, "premise_fates": True,
+              "counterargument": True, "proof_holes_closed": 1,
+              "measured_minutes": 10}
+        for bad in (dict(ok, evidence="no"),
+                    dict(ok, proof_holes_closed=True),
+                    dict(ok, proof_holes_closed=1.5),
+                    dict(ok, measured_minutes=nan),
+                    dict(ok, measured_minutes=inf),
+                    dict(ok, measured_minutes=-5),
+                    dict(ok, measured_minutes=True)):
+            self.assertFalse(A.evolution_cycle(bad)["evolution"])
+        self.assertEqual(A.fastest_cycle(
+            [dict(ok, measured_minutes=nan), dict(ok, id="b")]
+        )["fastest"], "b")
+        # recorded int 1/0 gate shape stays valid
+        self.assertTrue(A.evolution_cycle(
+            dict(ok, evidence=1, premise_fates=1,
+                 counterargument=1))["evolution"])
+        for fn in (
+                lambda: A.parallel_plan([{"id": "a"}], max_workers=0),
+                lambda: A.parallel_plan([{"id": "a"}, {"id": "a"}]),
+                lambda: A.parallel_plan(
+                    [{"id": "a"}, {"id": "b", "depends_on": "a"}]),
+                lambda: A.trained_model_gate(-inf, 0.5, n=300),
+                lambda: A.trained_model_gate(0.5, 0.9, n=200.5),
+                lambda: A.competition(
+                    [{"id": "a", "evidence": nan},
+                     {"id": "b", "evidence": 0.5}]),
+                lambda: A.mass_generation_plan(1000, 0.01, inf),
+                lambda: A.mass_generation_plan(1000, -1, 100),
+                lambda: A.mass_generation_plan(
+                    10, 1, 10, synthetic_isolated="no"),
+                lambda: A.credibility_depth(nan, 1, 0.9, 1, 60),
+                lambda: A.small_proof_loop(
+                    [{"id": "a", "minutes": -5}]),
+                lambda: A.measure_unmeasured_first(
+                    [{"id": "a", "measured": "no"}]),
+                lambda: A.immediate_correction(nan, "correct"),
+                lambda: A.adaptive_interval(nan),
+                lambda: A.fast_failure("x", inf),
+                lambda: A.parallel_third_party(
+                    [{"family": "a", "score": nan},
+                     {"family": "b", "score": 0.5}])):
+            with self.assertRaises(ValueError):
+                fn()
+        judges = A.parallel_third_party(
+            [{"family": " Claude ", "score": 0.5},
+             {"family": "claude", "score": 0.6}])
+        self.assertEqual(judges["independent_families"], 1)
+        self.assertFalse(judges["valid"])
+
+
 if __name__ == "__main__":
     unittest.main()

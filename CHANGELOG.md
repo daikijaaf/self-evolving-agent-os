@@ -1,3 +1,15 @@
+## 1.130.0
+- Acceleration claim integrity (docs/127): evolution_cycle
+  claimed evolution for evidence="no", holes True/1.5, minutes
+  NaN/inf/-5/True, and fastest_cycle crowned the NaN cycle;
+  trained gate promoted on baseline=-inf and n=200.5; NaN/inf
+  evidence won competition; " Claude "/"claude" counted as two
+  independent judge families; parallel_plan max_workers=0 looped
+  forever. Now finite non-bool guards, one flag definition
+  (True/1, False/0/None; strings never), canonical judge family,
+  unique ids. Degrees held soul 81 / vessel 90 / proof 31.
+  Update, not Evolution.
+
 ## 1.129.0
 - Evolution-kernel non-adopt integrity (docs/126): adopt() was
   hardened (docs/112) but pick_judge/answer_gate compared raw

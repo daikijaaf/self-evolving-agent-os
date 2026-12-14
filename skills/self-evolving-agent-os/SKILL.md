@@ -753,3 +753,12 @@ as FP/approved, NaN stale cap. Now canonical family identity
 everywhere, unmeasured benchmark rows, hash-verified
 deep-copy rollback, finite non-bool guards. Alias families
 undecided; proof 31 held; Update, not Evolution.
+
+## Acceleration claim integrity (v1.130, docs/127)
+Speed claims need measured shapes: evolution_cycle gates are
+exactly True/1 or False/0/None ("no" never claims), holes an
+int, minutes finite >0 (NaN was crowned fastest); trained/
+competition/judge gates refuse NaN/inf evidence and respelled
+same-family judges; parallel_plan max_workers is a positive
+int (0 looped forever), ids unique, depends_on a list. Alias
+families undecided; proof 31 held; Update, not Evolution.
