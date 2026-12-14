@@ -1,3 +1,13 @@
+## 1.134.0
+- Inventory identity integrity (docs/131): zero-width and
+  fullwidth respellings evaded same-family/owner checks in
+  modules/inventory.py and counted as inventory; NaN/inf owner
+  minutes summed as measured; bare-string queue crashed, blank
+  why_owner passed; respelled proof hole evaded the governor's
+  unclosed-hole block. Now one canonical identity (NFKC +
+  format-char strip + casefold) and finite non-bool minute
+  guards. Proof 31 held; Update, not Evolution.
+
 ## 1.133.0
 - Vessel friction score integrity (docs/130): speedup NaN/inf
   scored 88, above the normal measured 86 (min(100, NaN) keeps

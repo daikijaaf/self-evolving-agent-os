@@ -401,6 +401,13 @@ accumulation requires stop test, third-party takeover, and
 unknown-task A/B with pre-registered criteria; none run yet.
 Proof 31 does not include accumulation measurement.
 
+Inventory identity is canonical (v1.134, docs/131): NFKC +
+format-char strip + casefold for family/owner/situation/hole
+identity, because zero-width and fullwidth respellings evaded
+same-family and owner checks and counted as inventory; NaN/inf
+owner minutes are unmeasured, never measured. Constant spelling
+stays exact (fail-closed); synonym families remain undecided.
+
 ## Purpose-function problem (v1.91, docs/88)
 Objective hierarchy: owner happiness is the end; inventory and
 proof are means; earning is a later phase, demoted now; learning

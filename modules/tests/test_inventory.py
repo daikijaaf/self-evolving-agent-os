@@ -259,3 +259,53 @@ class TestParentSubholeCap(unittest.TestCase):
             for i in range(3)]
         self.assertEqual(cycle_governor(self._prop(3), (),
                                         audits)["decision"], "allow")
+
+
+class TestCanonicalIdentityIntegrity(unittest.TestCase):
+    # docs/131: strip+casefold identity let zero-width/fullwidth
+    # respellings evade same-family and owner checks and count
+    # as inventory; NaN owner minutes summed as measured.
+    BASE = {"judgment_id": "j1", "constant": "user",
+            "author_family": "claude", "applier_family": "gpt",
+            "verifier_family": "gemini", "origin_situation": "a",
+            "applied_situation": "b", "outcome": "correct"}
+
+    def test_respelled_identity_never_inventory(self):
+        from modules.inventory import classify_application
+        self.assertEqual(
+            classify_application(self.BASE)["status"], "inventory")
+        for mod in ({"applier_family": "claude\u200b"},
+                    {"applier_family": "ｃｌａｕｄｅ"},
+                    {"applier_family": "owner\u200b"},
+                    {"verifier_family": "ｏｗｎｅｒ"},
+                    {"applied_situation": "a\u200b"}):
+            self.assertEqual(classify_application(
+                {**self.BASE, **mod})["status"], "record_only", mod)
+
+    def test_nonfinite_minutes_unmeasured(self):
+        from modules.inventory import cycle_accounting, ledger_summary
+        s = ledger_summary([{**self.BASE,
+                             "owner_minutes": float("nan")}])
+        self.assertIsNone(s["owner_minutes_total"])
+        self.assertEqual(s["invalid_minutes"], 1)
+        c = cycle_accounting(
+            {"constant": "user", "proof_hole": "h",
+             "proof_measurement": "m", "proof_falsifier": "f",
+             "owner_minutes": float("inf")})
+        self.assertEqual(c["status"], "detached")
+        self.assertFalse(c["owner_time_measured"])
+
+    def test_queue_shapes_and_governor_respell_blocked(self):
+        from modules.inventory import cycle_accounting, cycle_governor
+        ok = {"constant": "user", "proof_hole": "h",
+              "proof_measurement": "m", "proof_falsifier": "f"}
+        self.assertEqual(cycle_accounting(
+            {**ok, "queue_additions": "ask"})["status"], "detached")
+        self.assertEqual(cycle_accounting({**ok, "queue_additions": [
+            {"item": "x", "why_owner": "  "}]})["status"], "detached")
+        audits = [{"proof_hole": "hole",
+                   "status": "unclosed_unmeasured"}]
+        for hole in ("hole\u200b", "HOLE", "ｈｏｌｅ"):
+            self.assertEqual(cycle_governor(
+                {**ok, "proof_hole": hole},
+                prior_audits=audits)["decision"], "block", hole)

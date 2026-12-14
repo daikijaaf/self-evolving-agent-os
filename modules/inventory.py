@@ -25,6 +25,23 @@ Hard rules:
 """
 from __future__ import annotations
 
+import math
+import unicodedata
+
+
+def _canon(value):
+    # docs/131: identity is NFKC + format-char strip + casefold.
+    # Measured before: strip+casefold let "claude\\u200b" and
+    # fullwidth spellings evade same-family/owner checks and
+    # count as inventory; a zero-width situation suffix counted
+    # as a new situation.
+    if not isinstance(value, str):
+        return ""
+    text = unicodedata.normalize("NFKC", value)
+    text = "".join(c for c in text
+                   if unicodedata.category(c) != "Cf")
+    return text.strip().casefold()
+
 CONSTANTS = ("user", "Revenue", "transaction")  # P00 > P0 > P1
 PROOF = 0.31  # held; provisional unit cannot raise it
 PARENT_SUBHOLE_CAP = 3  # docs/107, constructed threshold
@@ -39,6 +56,9 @@ def classify_application(entry):
     Returns {status: inventory|record_only|detached, reasons}.
     """
     reasons = []
+    if not isinstance(entry, dict):
+        return {"status": "detached",
+                "reasons": ["entry is not a record"]}
     if entry.get("constant") not in CONSTANTS:
         return {"status": "detached",
                 "reasons": ["no integration constant named"]}
@@ -47,8 +67,7 @@ def classify_application(entry):
     # evaded the owner check, " a " counted as a new situation, and
     # missing judgment_id/author_family still counted as inventory,
     # so independence was claimed where it could not be checked.
-    def canon(value):
-        return value.strip().casefold() if isinstance(value, str) else ""
+    canon = _canon
     author = canon(entry.get("author_family"))
     applier = canon(entry.get("applier_family"))
     verifier = canon(entry.get("verifier_family"))
@@ -76,6 +95,10 @@ def classify_application(entry):
 
 def ledger_summary(entries):
     """Aggregate applications; unmeasured stays None, never 0."""
+    if isinstance(entries, (str, bytes, dict)) or \
+            not hasattr(entries, "__iter__"):
+        raise ValueError("entries must be a list of records")
+    entries = list(entries)
     counts = {"inventory": 0, "record_only": 0, "detached": 0}
     by_constant = {c: 0 for c in CONSTANTS}
     owner_minutes = []
@@ -89,7 +112,7 @@ def ledger_summary(entries):
             # docs/109: the same judgment applied by the same family
             # in the same situation is one observed unit, however
             # many times the row is replayed (measured: 2 rows -> 2).
-            key = tuple(str(e.get(k) or "").strip().casefold() for k in
+            key = tuple(_canon(e.get(k)) for k in
                         ("judgment_id", "applier_family",
                          "applied_situation"))
             if key in seen_units:
@@ -110,7 +133,8 @@ def ledger_summary(entries):
             # Negative/non-numeric minutes are not a measurement
             # (measured: -500 summed as owner time); unmeasured.
             if isinstance(value, bool) or \
-                    not isinstance(value, (int, float)) or value < 0:
+                    not isinstance(value, (int, float)) or \
+                    not math.isfinite(value) or value < 0:
                 invalid_minutes += 1
             else:
                 bucket.append(value)
@@ -144,6 +168,9 @@ def cycle_accounting(cycle):
     owner's labor too.
     """
     problems = []
+    if not isinstance(cycle, dict):
+        cycle = {}
+        problems.append("cycle is not a record")
     if cycle.get("constant") not in CONSTANTS:
         problems.append("no integration constant named")
     units = cycle.get("inventory_units")
@@ -165,8 +192,26 @@ def cycle_accounting(cycle):
         problems.append("proof hole named without measurement/falsifier")
     if not units and not hole:
         problems.append("names neither inventory unit nor proof hole")
-    rejected_queue = [q.get("item") for q in cycle.get("queue_additions", [])
-                      if not q.get("why_owner")]
+    queue = cycle.get("queue_additions", [])
+    if not isinstance(queue, (list, tuple)):
+        problems.append("queue_additions is not a list")
+        queue = []
+    rejected_queue = [q.get("item") if isinstance(q, dict) else q
+                      for q in queue
+                      if not (isinstance(q, dict)
+                              and isinstance(q.get("why_owner"), str)
+                              and q["why_owner"].strip())]
+    owner_minutes = cycle.get("owner_minutes")
+    if owner_minutes is not None and (
+            isinstance(owner_minutes, bool)
+            or not isinstance(owner_minutes, (int, float))
+            or not math.isfinite(owner_minutes)
+            or owner_minutes < 0):
+        # NaN claimed owner_time_measured=True before (docs/131):
+        # a failed measurement is unmeasured, never measured.
+        problems.append("owner_minutes is not a finite "
+                        "non-negative measurement")
+        owner_minutes = None
     if rejected_queue:
         problems.append("queue additions without why_owner: "
                         + ", ".join(str(i) for i in rejected_queue))
@@ -177,8 +222,8 @@ def cycle_accounting(cycle):
         "inventory_units": units or 0,
         "proof_hole": hole,
         # Unrecorded owner time is unmeasured, never zero.
-        "owner_minutes": cycle.get("owner_minutes"),
-        "owner_time_measured": cycle.get("owner_minutes") is not None,
+        "owner_minutes": owner_minutes,
+        "owner_time_measured": owner_minutes is not None,
         "rejected_queue": rejected_queue,
     }
 
@@ -249,17 +294,22 @@ def cycle_governor(proposed, prior_statuses=(), prior_audits=()):
     # falsified under the identical measurement/falsifier, reuses
     # one commitment as perpetual exemption. Close it, or change
     # the commitment, first.
-    hole = (proposed.get("proof_hole") or "").strip() \
-        if isinstance(proposed.get("proof_hole"), str) else ""
+    if not isinstance(proposed, dict):
+        proposed = {}
+    hole = _canon(proposed.get("proof_hole"))
     for audit in reversed(list(prior_audits)):
-        if hole and (audit.get("proof_hole") or "").strip() == hole:
+        if not isinstance(audit, dict):
+            continue
+        if hole and _canon(audit.get("proof_hole")) == hole:
             if audit.get("status") == "unclosed_unmeasured":
                 reasons.append("same proof hole unclosed from a "
                                "prior cycle: report its measurement "
                                "before repeating it")
             elif audit.get("status") == "falsified" and \
-                    audit.get("measurement") == proposed.get("proof_measurement") and \
-                    audit.get("falsifier") == proposed.get("proof_falsifier"):
+                    _canon(audit.get("measurement")) == \
+                    _canon(proposed.get("proof_measurement")) and \
+                    _canon(audit.get("falsifier")) == \
+                    _canon(proposed.get("proof_falsifier")):
                 reasons.append("same proof hole falsified under the "
                                "identical commitment: change the "
                                "measurement or falsifier")
@@ -276,12 +326,11 @@ def cycle_governor(proposed, prior_statuses=(), prior_audits=()):
     # constructed, not measured optimal; parent identity is
     # self-declared, so omitting parent_hole remains an open
     # evasion (undecided, not silently claimed covered).
-    parent = (proposed.get("parent_hole") or "").strip().lower() \
-        if isinstance(proposed.get("parent_hole"), str) else ""
+    parent = _canon(proposed.get("parent_hole"))
     if parent and proposed.get("closes_parent") is not True:
         same_parent = [a for a in prior_audits
-                       if isinstance(a.get("parent_hole"), str)
-                       and a["parent_hole"].strip().lower() == parent]
+                       if isinstance(a, dict)
+                       and _canon(a.get("parent_hole")) == parent]
         if len(same_parent) >= PARENT_SUBHOLE_CAP and not any(
                 a.get("parent_closed") is True for a in same_parent):
             reasons.append(
