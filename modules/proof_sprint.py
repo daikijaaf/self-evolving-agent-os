@@ -7,7 +7,7 @@ spend is ledgered against a hard cap, proxy/third-party labels
 never count as human gold, and the degree only moves when a
 component score is backed by frozen, leakage-audited evidence.
 """
-import time
+import math, re, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 TIME_BUDGET_S = 900          # 15 minutes, hard
@@ -31,13 +31,37 @@ class BudgetExceeded(Exception):
     pass
 
 
+def _finite(x):
+    return (isinstance(x, (int, float)) and not isinstance(x, bool)
+            and math.isfinite(x))
+
+
+def canonical_id(x):
+    """Identity for components/evidence kinds: formatting variants
+    (case, spaces, hyphens, fullwidth, zero-width) are one identity,
+    so a respelling cannot evade the proxy guard (docs/124)."""
+    if not isinstance(x, str):
+        return ""
+    x = unicodedata.normalize("NFKC", x)
+    x = "".join(c for c in x if unicodedata.category(c) != "Cf")
+    return re.sub(r"[\s\-/]+", "_", x.strip().casefold()).strip("_")
+
+
 class SprintLedger:
     def __init__(self, cap_usd=BUDGET_CAP_USD):
+        if not _finite(cap_usd) or cap_usd < 0:
+            raise ValueError("cap must be a finite non-negative number")
         self.cap = cap_usd
         self.spent = 0.0
         self.entries = []
 
     def spend(self, usd, what):
+        # NaN spend/cap made every comparison False (cap inverted);
+        # negative spend manufactured headroom. Both refused.
+        if not _finite(usd) or usd < 0:
+            raise ValueError("spend must be a finite non-negative number")
+        if not isinstance(what, str) or not what.strip():
+            raise ValueError("spend needs a named purpose")
         if self.spent + usd > self.cap:
             raise BudgetExceeded(
                 f"{what}: ${usd} would exceed cap ${self.cap}")
@@ -70,6 +94,12 @@ def run_parallel(jobs, max_inflight=MAX_INFLIGHT,
                  time_budget_s=TIME_BUDGET_S):
     """jobs: {name: callable()->result}. Returns results+timing.
     Failures are recorded, never hidden; overruns are flagged."""
+    if (not isinstance(max_inflight, int)
+            or isinstance(max_inflight, bool)
+            or not 1 <= max_inflight <= MAX_INFLIGHT):
+        raise ValueError(f"max_inflight must be int 1..{MAX_INFLIGHT}")
+    if not _finite(time_budget_s) or time_budget_s <= 0:
+        raise ValueError("time_budget_s must be finite and positive")
     start = time.time()
     results, errors = {}, {}
     with ThreadPoolExecutor(max_workers=max_inflight) as ex:
@@ -92,13 +122,20 @@ def recompute_degree(scores):
     Unknown components keep baseline; proxy labels cannot raise
     human_gold or real_chat (enforced by caller contract here:
     those two only move with human-labeled evidence flag)."""
+    if not isinstance(scores, dict):
+        raise ValueError("scores must be a dict")
     merged = dict(BASELINE)
+    seen = set()
     for k, v in scores.items():
-        if k not in COMPONENTS:
+        ck = canonical_id(k)
+        if ck not in COMPONENTS:
             raise KeyError(f"unknown component {k}")
-        if not 0 <= v <= 100:
+        if ck in seen:
+            raise ValueError(f"duplicate component {ck}")
+        seen.add(ck)
+        if not _finite(v) or not 0 <= v <= 100:
             raise ValueError(f"{k} score out of range")
-        merged[k] = v
+        merged[ck] = v
     degree = sum(merged[k] * w for k, w in COMPONENTS.items())
     weakest = min(merged, key=lambda k: merged[k])
     return {"degree": round(degree), "raw": round(degree, 2),
@@ -109,11 +146,14 @@ def recompute_degree(scores):
 def proxy_guard(component, evidence_kind):
     """Proxy/third-party/synthetic evidence never raises the
     human-evidence components. Returns allowed bool + reason."""
-    if component in ("human_gold", "real_chat") and \
-            evidence_kind != "human_labeled":
-        return (False, f"{evidence_kind} cannot raise {component}; "
+    comp, kind = canonical_id(component), canonical_id(evidence_kind)
+    if comp not in COMPONENTS:
+        return (False, f"unknown component {component!r}: unmeasured")
+    if not kind:
+        return (False, "blank evidence kind: unmeasured")
+    if comp in ("human_gold", "real_chat") and kind != "human_labeled":
+        return (False, f"{evidence_kind} cannot raise {comp}; "
                        "human labels required")
-    if component == "calibration" and \
-            evidence_kind != "resolved_outcomes":
+    if comp == "calibration" and kind != "resolved_outcomes":
         return (False, "calibration needs resolved outcomes")
     return (True, "evidence kind matches component")

@@ -1,3 +1,15 @@
+## 1.127.0
+- Proof sprint/micro integrity (docs/124): proxy evidence raised
+  human components under respelled names ("Human_Gold",
+  "human-gold", 5/5); NaN cap/spend inverted the $50 hard cap,
+  negative spend made headroom; a None job result counted as
+  evidence and claimed a degree; blank hole, bool budget and
+  inflight 10000 accepted; NaN score crashed instead of
+  recording failure. Now canonical identity, finite non-bool
+  guards, None is not evidence, invalid score is a recorded
+  gate failure. Degrees held soul 81 / vessel 90 / proof 31.
+  Update, not Evolution.
+
 ## 1.126.0
 - Hierarchy gate integrity (docs/123): depth/budget/spent NaN and
   negative depth delegated freely; respelled or empty judge family

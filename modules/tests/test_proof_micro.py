@@ -78,3 +78,40 @@ class ProofMicroTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ProofMicroIntegrityTest(unittest.TestCase):
+    # docs/124: degenerate shapes measured 2026-12-14
+    def test_none_result_is_not_evidence(self):
+        rec = MicroCycle("h", "paraphrase", "proxy").run(
+            {"j": lambda: None}, score=90)
+        self.assertFalse(rec["gate_pass"]); self.assertFalse(rec["claim"])
+        rec = MicroCycle("h", "paraphrase", "proxy").run(
+            {"j": lambda: 0}, score=55)  # 0 is a measured result
+        self.assertTrue(rec["gate_pass"]); self.assertTrue(rec["claim"])
+
+    def test_respelled_human_component_blocked(self):
+        rec = MicroCycle("h", " Human_Gold ", "proxy").run(
+            {"j": lambda: 1}, score=90)
+        self.assertFalse(rec["gate_pass"]); self.assertIsNone(rec["degree"])
+
+    def test_invalid_score_recorded_failure_not_crash(self):
+        rec = MicroCycle("h", "paraphrase", "proxy").run(
+            {"j": lambda: 1}, score=float("nan"))
+        self.assertFalse(rec["gate_pass"]); self.assertFalse(rec["claim"])
+
+    def test_invalid_construction_refused(self):
+        for fn in (lambda: MicroCycle("", "paraphrase", "proxy"),
+                   lambda: MicroCycle("h", "paraphrase", "proxy",
+                                      budget_s=True),
+                   lambda: MicroCycle("h", "paraphrase", "proxy",
+                                      max_inflight=10000),
+                   lambda: MicroLoop(max_stagnant=0),
+                   lambda: MicroLoop(max_stagnant=float("nan"))):
+            with self.assertRaises(ValueError):
+                fn()
+
+    def test_choose_tier_unmeasured_or_wait_parks(self):
+        self.assertIsNone(choose_tier(0.1, " Human_Labeled "))
+        self.assertIsNone(choose_tier(-5))
+        self.assertIsNone(choose_tier(float("nan")))
+        self.assertEqual(choose_tier(0.02), 1)

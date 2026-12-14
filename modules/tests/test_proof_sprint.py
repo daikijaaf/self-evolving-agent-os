@@ -42,3 +42,28 @@ class ProofSprintTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ProofSprintIntegrityTest(unittest.TestCase):
+    # docs/124: degenerate shapes measured 2026-12-14
+    def test_respelled_component_cannot_evade_proxy_guard(self):
+        for c in ("Human_Gold", " human_gold", "human-gold",
+                  "REAL_CHAT", "Calibration"):
+            self.assertFalse(proxy_guard(c, "proxy")[0], c)
+        self.assertTrue(proxy_guard("human_gold", " Human_Labeled ")[0])
+        self.assertFalse(proxy_guard("unknown_x", "proxy")[0])
+        self.assertFalse(proxy_guard("paraphrase", "  ")[0])
+
+    def test_ledger_invalid_measurement_refused(self):
+        nan = float("nan")
+        for cap, amt in [(nan, 1e9), (50, nan), (50, -1000), (50, True)]:
+            with self.assertRaises(ValueError):
+                SprintLedger(cap).spend(amt, "x")
+
+    def test_degree_invalid_scores_refused(self):
+        nan = float("nan")
+        for s in ({"synthetic": True}, {"synthetic": "90"},
+                  {"synthetic": nan},
+                  {"paraphrase": 55, "PARAPHRASE": 60}):
+            with self.assertRaises((ValueError, KeyError)):
+                recompute_degree(s)
+        self.assertEqual(recompute_degree({})["degree"], 31)

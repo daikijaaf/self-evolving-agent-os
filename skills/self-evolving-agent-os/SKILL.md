@@ -719,3 +719,15 @@ max. Now finite non-bool guards (depth integer), canonical family
 identity (NFKC/format-strip/casefold), empty judge = no judge,
 invalid arbitration shapes cannot win, both hierarchy copies.
 Alias families evade, undecided; proof 31 held; Update.
+
+## Proof sprint/micro integrity (v1.127, docs/124)
+The proof gate itself failed open: proxy evidence raised human
+components under respelled names (5/5), NaN cap/spend inverted
+the $50 hard cap, negative spend manufactured headroom, a None
+job result counted as evidence and claimed a degree, blank
+hole / bool budget / inflight 10000 accepted, NaN score crashed
+instead of recording failure. Now canonical component/evidence
+identity, finite non-bool guards, None is not evidence (0 is),
+invalid score is a recorded gate failure, external waits park
+under respelling. Synonym evidence kinds unmapped, undecided;
+proof 31 held; Update, not Evolution.

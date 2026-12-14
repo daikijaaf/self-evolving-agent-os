@@ -13,10 +13,11 @@ failure, not a claim. Two cycles with no evidence delta stop
 the loop (empty-spin guard). Degree moves only via
 proof_sprint.recompute_degree on gate-passing scores.
 """
-import hashlib, json, time
+import hashlib, json, math, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from proof_sprint import proxy_guard, recompute_degree
+from proof_sprint import (COMPONENTS, canonical_id, proxy_guard,
+                          recompute_degree)
 
 MICRO_BUDGET_S = 60          # default micro cycle, hard
 TIERS_S = (1, 5, 10, 15, 30, 60, 180)  # hard budgets, all << 900
@@ -27,8 +28,19 @@ STAGE_SHARE = {"freeze": 0.10, "measure": 0.55,
                "gate": 0.20, "record": 0.15}
 
 
+def _valid_budget(budget_s):
+    return (isinstance(budget_s, (int, float))
+            and not isinstance(budget_s, bool)
+            and budget_s in TIERS_S)
+
+
+def _finite(x):
+    return (isinstance(x, (int, float)) and not isinstance(x, bool)
+            and math.isfinite(x))
+
+
 def micro_plan(budget_s=MICRO_BUDGET_S):
-    if budget_s not in TIERS_S:
+    if not _valid_budget(budget_s):
         raise ValueError(f"budget must be one of {TIERS_S}s tiers")
     return [{"stage": s, "budget_s": round(budget_s * STAGE_SHARE[s], 1)}
             for s in STAGES]
@@ -42,7 +54,11 @@ def choose_tier(p95_job_s, evidence_kind="proxy", overhead_s=0.01):
     with 20% headroom. Human labels / resolved outcomes wait on
     the world, not compute: no tier fits, return None = park the
     hole and run the next one instead of blocking the loop."""
-    if evidence_kind in EXTERNAL_WAIT:
+    if canonical_id(evidence_kind) in EXTERNAL_WAIT:
+        return None
+    if not _finite(p95_job_s) or p95_job_s < 0:
+        return None  # unmeasured latency: park, do not guess a tier
+    if not _finite(overhead_s) or overhead_s < 0:
         return None
     need = p95_job_s * 1.2 + overhead_s
     for tier in TIERS_S:
@@ -62,18 +78,38 @@ class MicroCycle:
 
     def __init__(self, hole, component, evidence_kind,
                  budget_s=MICRO_BUDGET_S, max_inflight=MAX_INFLIGHT):
-        if budget_s not in TIERS_S:
+        if not _valid_budget(budget_s):
             raise ValueError(f"budget must be one of {TIERS_S}s tiers")
-        self.hole, self.component = hole, component
-        self.evidence_kind, self.budget_s = evidence_kind, budget_s
+        if not isinstance(hole, str) or not hole.strip():
+            raise ValueError("a micro cycle names one proof hole")
+        comp = canonical_id(component)
+        if comp not in COMPONENTS:
+            raise ValueError(f"unknown component {component!r}")
+        kind = canonical_id(evidence_kind)
+        if not kind:
+            raise ValueError("evidence_kind must be named")
+        if (not isinstance(max_inflight, int)
+                or isinstance(max_inflight, bool)
+                or not 1 <= max_inflight <= MAX_INFLIGHT):
+            raise ValueError(
+                f"max_inflight must be int 1..{MAX_INFLIGHT}")
+        self.hole, self.component = hole.strip(), comp
+        self.evidence_kind, self.budget_s = kind, budget_s
         self.max_inflight = max_inflight
 
     def run(self, jobs, score=None, executor=None):
         """jobs: {name: callable()->result} measured in parallel.
         score: proposed component score, admitted only if the
         proxy guard passes AND evidence delta > 0."""
+        # revalidate: attributes are mutable after construction
+        MicroCycle(self.hole, self.component, self.evidence_kind,
+                   self.budget_s, self.max_inflight)
+        self.component = canonical_id(self.component)
+        self.evidence_kind = canonical_id(self.evidence_kind)
+        if not isinstance(jobs, dict):
+            raise ValueError("jobs must be a dict of callables")
         t0 = time.perf_counter()
-        timing, frozen = {}, freeze_hash(sorted(jobs))
+        timing, frozen = {}, freeze_hash(sorted(jobs, key=str))
         timing["freeze"] = time.perf_counter() - t0
 
         t = time.perf_counter()
@@ -94,8 +130,14 @@ class MicroCycle:
 
         t = time.perf_counter()
         allowed, reason = proxy_guard(self.component, self.evidence_kind)
-        evidence_delta = len(results)  # new measured items this cycle
-        gate_pass = allowed and evidence_delta > 0 and not errors
+        # a job returning None measured nothing; 0/False are results
+        evidence_delta = sum(1 for v in results.values() if v is not None)
+        score_ok = score is None or (_finite(score)
+                                     and 0 <= score <= 100)
+        if not score_ok:
+            reason = f"invalid score {score!r}: unmeasured, no claim"
+        gate_pass = (allowed and score_ok and evidence_delta > 0
+                     and not errors)
         degree = (recompute_degree({self.component: score})
                   if gate_pass and score is not None else None)
         timing["gate"] = time.perf_counter() - t
@@ -132,6 +174,10 @@ class MicroLoop:
     """
 
     def __init__(self, max_stagnant=2):
+        if (not isinstance(max_stagnant, int)
+                or isinstance(max_stagnant, bool)
+                or max_stagnant < 1):
+            raise ValueError("max_stagnant must be a positive int")
         self.max_stagnant, self.history = max_stagnant, []
 
     def run(self, cycles):
@@ -159,7 +205,9 @@ class MicroLoop:
                 "evidence_delta_total":
                     sum(r["evidence_delta"] for r in self.history),
                 "claims": sum(r["claim"] for r in self.history),
-                "elapsed_s": round(elapsed_s, 4) if elapsed_s else None,
+                "elapsed_s": (round(elapsed_s, 4)
+                              if _finite(elapsed_s) and elapsed_s >= 0
+                              else None),
                 # honest capacity: budget-tier cycles per old sprint,
                 # NOT measured-job speedup (jobs dominate real cycles)
                 "budget_cycles_per_15min":
@@ -168,6 +216,11 @@ class MicroLoop:
 
 def benchmark_micro(n_jobs=50, job_ms=20, budget_s=MICRO_BUDGET_S):
     """Measured cycle time: n I/O-wait jobs, parallel50 vs serial."""
+    if (not isinstance(n_jobs, int) or isinstance(n_jobs, bool)
+            or n_jobs < 1):
+        raise ValueError("n_jobs must be a positive int")
+    if not _finite(job_ms) or job_ms < 0:
+        raise ValueError("job_ms must be finite and non-negative")
     jobs = {f"j{i}": (lambda i=i: (time.sleep(job_ms / 1000), i)[1])
             for i in range(n_jobs)}
     rec = MicroCycle("benchmark", "paraphrase", "proxy",
