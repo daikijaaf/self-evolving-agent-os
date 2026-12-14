@@ -771,3 +771,13 @@ funnel/cluster/derivative/accumulation raise on NaN or negative
 counts (NaN accumulation read monotonic); ablation_plan takes a
 list of unique names, not a bare string. Proof 31 held; Update,
 not Evolution.
+
+## Parallel50 budget/dedupe integrity (v1.132, docs/129)
+Budget caps refuse NaN/inf/bool/string shapes (a NaN charge
+disabled the cap for every later charge); routing flags are
+True/1 or False/0/None, strings never charge paid work;
+in-flight dedupe shares the whole outcome so a failed original
+never reads deduped success, cached None is a hit, failures are
+not cached; BudgetExceeded is a per-task error, not a run crash;
+batch/scheduler/guard shapes are positive ints. Proof 31 held;
+Update, not Evolution.

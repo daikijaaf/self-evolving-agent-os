@@ -1,3 +1,14 @@
+## 1.132.0
+- Parallel50 budget/dedupe integrity (docs/129): NaN cap/charge
+  disabled the hard budget cap (later $999 charge passed),
+  needs_api="no" charged the paid route, a duplicate of a failing
+  task read deduped success with result None, cached None re-ran,
+  batch size=-1 dropped every item, max_inflight=0 deadlocked,
+  BudgetExceeded crashed the whole run. Now finite non-bool
+  guards, one flag definition, sentinel cache, whole-outcome
+  dedupe, per-task budget errors. Proof 31 held; Update, not
+  Evolution.
+
 ## 1.131.0
 - KPI baseline integrity (docs/128): kpi_report marked NaN/"high"/
   True/-3 values "measured" and silently dropped typo'd KPI names;
