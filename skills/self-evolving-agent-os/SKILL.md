@@ -699,3 +699,13 @@ before scan/amount extraction, invalid measurement denies /
 routes owner / maxes the component and is named, category
 identity folds case/space/hyphen. Paraphrase evasion undecided;
 proof 31 held; Update, not Evolution.
+
+## Cost/budget integrity (v1.125, docs/122)
+Hard budget caps inverted by invalid measurement: NaN estimate,
+NaN cap, and NaN recorded actual (poisoning the book) all allowed;
+NaN burn read "normal"; verified="no" accepted; family " Claude "
+evaded same-family judge exclusion; NaN cache TTL immortal. Now
+finite non-bool guards at every cost entry point, exact-bool flags
+(verified/disagrees/available/success/reserve), canonical family
+identity. Caps bind only callers who ask/report; real spend
+unmeasured; proof 31 held; Update, not Evolution.

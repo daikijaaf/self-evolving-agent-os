@@ -42,6 +42,29 @@ from dataclasses import dataclass, field
 # 0. Tiers and prices (illustrative; caller overrides)
 # --------------------------------------------------------------------------
 
+def _finite(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) \
+        and math.isfinite(v)
+
+
+def _nonneg(name, v):
+    if not _finite(v) or v < 0:
+        raise ValueError(f"{name} must be a finite number >= 0")
+    return v
+
+
+def _positive(name, v):
+    if not _finite(v) or v <= 0:
+        raise ValueError(f"{name} must be a finite number > 0")
+    return v
+
+
+def _unit(name, v):
+    if not _finite(v) or not 0.0 <= v <= 1.0:
+        raise ValueError(f"{name} must be in 0..1")
+    return v
+
+
 TIERS = ("local", "small", "medium", "large", "frontier")
 TIER_RANK = {t: i for i, t in enumerate(TIERS)}
 
@@ -58,8 +81,10 @@ class ModelPrice:
     def __post_init__(self):
         if self.tier not in TIER_RANK:
             raise ValueError(f"unknown tier {self.tier!r}")
-        if min(self.input_per_1k, self.output_per_1k) < 0:
-            raise ValueError("prices must be >= 0")
+        _nonneg("input_per_1k", self.input_per_1k)
+        _nonneg("output_per_1k", self.output_per_1k)
+        if self.cached_input_per_1k is not None:
+            _nonneg("cached_input_per_1k", self.cached_input_per_1k)
 
 
 DEFAULT_PRICES = {
@@ -85,8 +110,11 @@ def estimate_cost(tier_or_price, input_tokens=0, output_tokens=0,
         if price not in table:
             raise ValueError(f"no price for tier {price!r}")
         price = table[price]
-    if min(input_tokens, output_tokens, cached_input_tokens) < 0:
-        raise ValueError("token counts must be >= 0")
+    _nonneg("input_tokens", input_tokens)
+    _nonneg("output_tokens", output_tokens)
+    _nonneg("cached_input_tokens", cached_input_tokens)
+    _nonneg("input_per_1k", price.input_per_1k)
+    _nonneg("output_per_1k", price.output_per_1k)
     cached = min(cached_input_tokens, input_tokens)
     cached_rate = (price.cached_input_per_1k
                    if price.cached_input_per_1k is not None
@@ -126,11 +154,12 @@ def complexity_score(*, input_tokens=0, reasoning_steps=1, tools=0,
     Weights are a starting prior, not a fitted model. Calibrate
     against logged escalation outcomes before trusting the cutoffs.
     """
-    for name, v in (("ambiguity", ambiguity), ("novelty", novelty)):
-        if not 0.0 <= v <= 1.0:
-            raise ValueError(f"{name} must be in 0..1")
-    if min(input_tokens, reasoning_steps, tools, constraints) < 0:
-        raise ValueError("feature counts must be >= 0")
+    _unit("ambiguity", ambiguity)
+    _unit("novelty", novelty)
+    for _n, _v in (("input_tokens", input_tokens),
+                   ("reasoning_steps", reasoning_steps),
+                   ("tools", tools), ("constraints", constraints)):
+        _nonneg(_n, _v)
     score = (0.25 * min(1.0, input_tokens / 32000.0)
              + 0.25 * min(1.0, reasoning_steps / 10.0)
              + 0.15 * min(1.0, tools / 6.0)
@@ -144,8 +173,7 @@ def initial_tier(complexity, stakes="normal"):
     """Smallest tier that plausibly handles the task. Never below the
     stakes floor: cheap is not a reason to under-power a decision
     that cannot be undone."""
-    if not 0.0 <= complexity <= 1.0:
-        raise ValueError("complexity must be in 0..1")
+    _unit("complexity", complexity)
     if stakes not in STAKES_FLOOR:
         raise ValueError(f"stakes must be one of {sorted(STAKES_FLOOR)}")
     if complexity < 0.15:
@@ -173,9 +201,8 @@ def route_task(*, complexity=None, stakes="normal", confidence_floor=0.75,
     """
     if complexity is None:
         complexity = complexity_score(**features)
-    if not 0.0 <= confidence_floor <= 1.0:
-        raise ValueError("confidence_floor must be in 0..1")
-    if max_attempts < 1:
+    _unit("confidence_floor", confidence_floor)
+    if not _finite(max_attempts) or max_attempts < 1:
         raise ValueError("max_attempts must be >= 1")
     start = initial_tier(complexity, stakes)
     ladder = list(TIERS[TIER_RANK[start]:TIER_RANK[start] + max_attempts])
@@ -205,12 +232,17 @@ def escalation(current_tier, *, confidence=None, verified=None,
     """
     if current_tier not in TIER_RANK:
         raise ValueError(f"unknown tier {current_tier!r}")
-    if confidence is not None and not 0.0 <= confidence <= 1.0:
-        raise ValueError("confidence must be in 0..1")
+    if confidence is not None:
+        _unit("confidence", confidence)
+    _unit("confidence_floor", confidence_floor)
+    if not _finite(attempt) or not _finite(max_attempts):
+        raise ValueError("attempt counts must be finite")
     reasons = []
-    if verified is False:
+    if verified is not True and verified is not None:
+        # False, or any non-bool declaration ("no", 0, ...): an
+        # unmeasured verification never counts as verified.
         reasons.append("verification_failed")
-    if disagrees:
+    if disagrees is True:
         reasons.append("attempts_disagree")
     if confidence is not None and confidence < confidence_floor:
         reasons.append("low_confidence")
@@ -245,7 +277,7 @@ def expected_ladder_cost(ladder, *, input_tokens, output_tokens,
     expected, reach = 0.0, 1.0
     for tier in ladder:
         p = success_prob.get(tier)
-        if p is None or not 0.0 <= p <= 1.0:
+        if p is None or not _finite(p) or not 0.0 <= p <= 1.0:
             raise ValueError(f"success_prob[{tier!r}] must be in 0..1")
         expected += reach * estimate_cost(
             tier, input_tokens, output_tokens, prices=prices)
@@ -311,7 +343,8 @@ class ContentCache:
     """
 
     def __init__(self, ttl_seconds=3600.0, max_entries=1024):
-        if ttl_seconds <= 0 or max_entries < 1:
+        if not _finite(ttl_seconds) or not _finite(max_entries) \
+                or ttl_seconds <= 0 or max_entries < 1:
             raise ValueError("need ttl_seconds > 0 and max_entries >= 1")
         self.ttl = ttl_seconds
         self.max_entries = max_entries
@@ -324,6 +357,13 @@ class ContentCache:
 
     def put(self, key_parts, value, *, now, ttl=None, tokens_saved=0,
             tags=(), lowercase=True):
+        if not _finite(now):
+            raise ValueError("now must be finite")
+        if ttl is not None:
+            _positive("ttl", ttl)
+        _nonneg("tokens_saved", tokens_saved)
+        if isinstance(tags, str):
+            tags = (tags,)
         if not isinstance(key_parts, (tuple, list)):
             key_parts = (key_parts,)
         key = content_hash(*key_parts, lowercase=lowercase)
@@ -339,6 +379,8 @@ class ContentCache:
         return key
 
     def get(self, key_parts, *, now, lowercase=True):
+        if not _finite(now):
+            raise ValueError("now must be finite")
         if not isinstance(key_parts, (tuple, list)):
             key_parts = (key_parts,)
         key = content_hash(*key_parts, lowercase=lowercase)
@@ -437,8 +479,17 @@ def plan_batches(items, *, max_items=32, max_input_tokens=100_000,
     repeated prefix). An item larger than the token cap runs alone
     and is flagged ``oversized`` rather than dropped or split here.
     """
-    if max_items < 1 or max_input_tokens < 1:
+    if not _finite(max_items) or not _finite(max_input_tokens) \
+            or max_items < 1 or max_input_tokens < 1:
         raise ValueError("batch caps must be >= 1")
+    _nonneg("shared_prefix_tokens", shared_prefix_tokens)
+    for _it in items:
+        _nonneg("input_tokens", _it.input_tokens)
+        _nonneg("output_tokens", _it.output_tokens)
+        if not _finite(_it.priority) or not _finite(_it.enqueued_at):
+            raise ValueError("priority/enqueued_at must be finite")
+        if _it.deadline is not None and not _finite(_it.deadline):
+            raise ValueError("deadline must be finite")
     ordered = sorted(items, key=lambda it: (
         it.group, -it.priority,
         it.deadline if it.deadline is not None else math.inf,
@@ -452,8 +503,6 @@ def plan_batches(items, *, max_items=32, max_input_tokens=100_000,
             current, current_tokens = [], 0
 
     for item in ordered:
-        if item.input_tokens < 0:
-            raise ValueError("input_tokens must be >= 0")
         same_group = not current or current[0].group == item.group
         fits = (len(current) < max_items
                 and current_tokens + item.input_tokens <= max_input_tokens)
@@ -506,6 +555,15 @@ def should_flush(*, pending, oldest_enqueued_at, now, max_items=32,
     Batching trades latency for cost; the wait cap and deadline lead
     are what keep that trade bounded.
     """
+    for _n, _v in (("pending", pending), ("now", now),
+                   ("oldest_enqueued_at", oldest_enqueued_at),
+                   ("max_items", max_items),
+                   ("max_wait_seconds", max_wait_seconds),
+                   ("lead_seconds", lead_seconds)):
+        if not _finite(_v):
+            raise ValueError(f"{_n} must be finite")
+    if earliest_deadline is not None and not _finite(earliest_deadline):
+        raise ValueError("earliest_deadline must be finite")
     if pending <= 0:
         return {"flush": False, "reason": "empty"}
     if pending >= max_items:
@@ -535,9 +593,12 @@ class CadenceController:
 
     def __init__(self, *, base_interval=3600.0, min_interval=300.0,
                  max_interval=86400.0, hot_volume=10.0, alpha=0.4):
-        if not 0 < min_interval <= base_interval <= max_interval:
+        if not all(_finite(v) for v in (min_interval, base_interval,
+                                        max_interval)) \
+                or not 0 < min_interval <= base_interval <= max_interval:
             raise ValueError("need 0 < min <= base <= max interval")
-        if hot_volume <= 0 or not 0 < alpha <= 1:
+        if not _finite(hot_volume) or not _finite(alpha) \
+                or hot_volume <= 0 or not 0 < alpha <= 1:
             raise ValueError("need hot_volume > 0 and alpha in (0, 1]")
         self.base, self.min_i, self.max_i = (base_interval, min_interval,
                                              max_interval)
@@ -553,8 +614,9 @@ class CadenceController:
         self.polls = 0
 
     def observe(self, change_volume, *, now):
-        if change_volume < 0:
-            raise ValueError("change_volume must be >= 0")
+        _nonneg("change_volume", change_volume)
+        if not _finite(now):
+            raise ValueError("now must be finite")
         if self.last_poll is not None and now < self.last_poll:
             raise ValueError("clock went backwards")
         self.ema_volume = (change_volume if self.ema_volume is None
@@ -599,6 +661,10 @@ class BudgetBook:
     """
 
     def __init__(self, *, global_cap_tokens=None, global_cap_cost=None):
+        if global_cap_tokens is not None:
+            _nonneg("global_cap_tokens", global_cap_tokens)
+        if global_cap_cost is not None:
+            _nonneg("global_cap_cost", global_cap_cost)
         self.global_cap_tokens = global_cap_tokens
         self.global_cap_cost = global_cap_cost
         self._caps = {}        # (role, layer) -> {tokens, cost}
@@ -608,11 +674,19 @@ class BudgetBook:
         self._next_reservation = 1
 
     def set_budget(self, role, layer, *, cap_tokens=None, cap_cost=None):
+        if cap_tokens is not None:
+            _nonneg("cap_tokens", cap_tokens)
+        if cap_cost is not None:
+            _nonneg("cap_cost", cap_cost)
         if cap_tokens is None and cap_cost is None:
             raise ValueError("set at least one of cap_tokens / cap_cost")
         self._caps[(role, layer)] = {"tokens": cap_tokens, "cost": cap_cost}
 
     def set_layer_budget(self, layer, *, cap_tokens=None, cap_cost=None):
+        if cap_tokens is not None:
+            _nonneg("cap_tokens", cap_tokens)
+        if cap_cost is not None:
+            _nonneg("cap_cost", cap_cost)
         if cap_tokens is None and cap_cost is None:
             raise ValueError("set at least one of cap_tokens / cap_cost")
         self._layer_caps[layer] = {"tokens": cap_tokens, "cost": cap_cost}
@@ -654,8 +728,8 @@ class BudgetBook:
 
     def authorize(self, role, layer, *, est_tokens=0, est_cost=0.0,
                   reserve=False):
-        if est_tokens < 0 or est_cost < 0:
-            raise ValueError("estimates must be >= 0")
+        _nonneg("est_tokens", est_tokens)
+        _nonneg("est_cost", est_cost)
         for scope, cap, (used_t, used_c) in self._checks(
                 role, layer, est_tokens, est_cost):
             if cap["tokens"] is not None and used_t + est_tokens > cap["tokens"]:
@@ -667,7 +741,7 @@ class BudgetBook:
                         "reason": "cost_cap",
                         "remaining_cost": cap["cost"] - used_c}
         result = {"allowed": True, "scope": None, "reason": "within_caps"}
-        if reserve:
+        if reserve is True:
             rid = self._next_reservation
             self._next_reservation += 1
             self._reserved[rid] = {"role": role, "layer": layer,
@@ -680,8 +754,8 @@ class BudgetBook:
 
     def record(self, role, layer, *, tokens=0, cost=0.0,
                reservation_id=None):
-        if tokens < 0 or cost < 0:
-            raise ValueError("actuals must be >= 0")
+        _nonneg("tokens", tokens)
+        _nonneg("cost", cost)
         if reservation_id is not None:
             self.release(reservation_id)
         slot = self._spent.setdefault((role, layer),
@@ -771,8 +845,12 @@ class JudgeCandidate:
     def __post_init__(self):
         if self.locality not in LOCALITY_RANK:
             raise ValueError(f"locality must be one of {sorted(LOCALITY_RANK)}")
-        if not 0.0 <= self.quality <= 1.0:
-            raise ValueError("quality must be in 0..1")
+        _unit("quality", self.quality)
+        _nonneg("latency_seconds", self.latency_seconds)
+        if self.quota_remaining is not None:
+            _nonneg("quota_remaining", self.quota_remaining)
+        if not isinstance(self.available, bool):
+            raise ValueError("available must be a bool")
 
 
 def route_judge(candidates, *, executor_family=None, sensitivity="synthetic",
@@ -792,6 +870,9 @@ def route_judge(candidates, *, executor_family=None, sensitivity="synthetic",
     if sensitivity not in SENSITIVITY_ALLOWED:
         raise ValueError(f"sensitivity must be one of "
                          f"{sorted(SENSITIVITY_ALLOWED)}")
+    _unit("min_quality", min_quality)
+    if max_latency_seconds is not None:
+        _nonneg("max_latency_seconds", max_latency_seconds)
     allowed_localities = SENSITIVITY_ALLOWED[sensitivity]
     eligible, rejected = [], {}
     for c in candidates:
@@ -802,7 +883,9 @@ def route_judge(candidates, *, executor_family=None, sensitivity="synthetic",
             reasons.append("quota_exhausted")
         if c.locality not in allowed_localities:
             reasons.append(f"{c.locality}_not_allowed_for_{sensitivity}")
-        if executor_family and c.family and c.family == executor_family:
+        if executor_family and c.family and \
+                str(c.family).strip().casefold() == \
+                str(executor_family).strip().casefold():
             reasons.append("same_family_as_executor")
         if c.quality < min_quality:
             reasons.append("below_quality_floor")
@@ -845,10 +928,9 @@ def compression_plan(*, tokens, budget_tokens, importance=0.5):
     Importance buys budget share: a high-importance item may exceed
     its nominal share only by naming the overage, never silently.
     """
-    if tokens < 0 or budget_tokens < 0:
-        raise ValueError("token counts must be >= 0")
-    if not 0.0 <= importance <= 1.0:
-        raise ValueError("importance must be in 0..1")
+    _nonneg("tokens", tokens)
+    _nonneg("budget_tokens", budget_tokens)
+    _unit("importance", importance)
     if tokens <= budget_tokens:
         return {"tier": "verbatim", "target_tokens": tokens,
                 "fits": True, "overage_tokens": 0}
@@ -870,10 +952,9 @@ def summarisation_tier(*, age_days, importance=0.5, accesses=0):
     old, unimportant, unread items decay to a pointer. The full text
     lives in storage regardless: this tiers context, not retention.
     """
-    if age_days < 0 or accesses < 0:
-        raise ValueError("age_days and accesses must be >= 0")
-    if not 0.0 <= importance <= 1.0:
-        raise ValueError("importance must be in 0..1")
+    _nonneg("age_days", age_days)
+    _nonneg("accesses", accesses)
+    _unit("importance", importance)
     score = importance + min(0.3, accesses * 0.05) - min(0.6, age_days / 180.0)
     if score >= 0.75:
         return "verbatim"
@@ -902,7 +983,7 @@ def compress_text(text, *, target_tokens):
     caveat that mattered. Never use on text whose omissions would
     mislead (contracts, medical, safety) without human review.
     """
-    if target_tokens < 1:
+    if not _finite(target_tokens) or target_tokens < 1:
         raise ValueError("target_tokens must be >= 1")
     original_tokens = estimate_tokens(text)
     if original_tokens <= target_tokens:
@@ -982,10 +1063,14 @@ class OutcomeLedger:
 
     def record(self, *, cost, tokens=0, outcome="accepted", success=True,
                role="", tier="", value=None):
-        if cost < 0 or tokens < 0:
-            raise ValueError("cost and tokens must be >= 0")
+        _nonneg("cost", cost)
+        _nonneg("tokens", tokens)
+        if value is not None and not _finite(value):
+            raise ValueError("value must be finite")
+        if not isinstance(success, bool):
+            raise ValueError("success must be a bool")
         self._rows.append({"cost": cost, "tokens": tokens,
-                           "outcome": outcome, "success": bool(success),
+                           "outcome": outcome, "success": success,
                            "role": role, "tier": tier, "value": value})
 
     def _summarise(self, rows):
@@ -1049,10 +1134,11 @@ def burn_assessment(*, budget, spent, period_start, period_end, now):
     late in the period). Priority 3 is reserved for work that must
     run even at halt (safety, owner-direct); everything else defers.
     """
-    if budget <= 0:
-        raise ValueError("budget must be > 0")
-    if spent < 0:
-        raise ValueError("spent must be >= 0")
+    _positive("budget", budget)
+    _nonneg("spent", spent)
+    if not _finite(period_start) or not _finite(period_end) \
+            or not _finite(now):
+        raise ValueError("period bounds and now must be finite")
     if not period_start < period_end:
         raise ValueError("need period_start < period_end")
     elapsed_fraction = min(1.0, max(0.0, (now - period_start)
@@ -1094,6 +1180,8 @@ def throttle_gate(assessment, *, priority=0, tier="small"):
     """May this work run now, at this tier, under the throttle level?"""
     if tier not in TIER_RANK:
         raise ValueError(f"unknown tier {tier!r}")
+    if not _finite(priority):
+        raise ValueError("priority must be finite")
     if priority < assessment["min_priority"]:
         return {"allowed": False, "reason": "below_min_priority",
                 "level": assessment["level"], "defer": True}
@@ -1119,7 +1207,11 @@ class BurnThrottle:
 
     def __init__(self, *, budget, period_start, period_end,
                  hysteresis=0.25, cooldown_seconds=300.0):
-        if budget <= 0 or not period_start < period_end:
+        _nonneg("hysteresis", hysteresis)
+        _nonneg("cooldown_seconds", cooldown_seconds)
+        if not _finite(budget) or not _finite(period_start) \
+                or not _finite(period_end) \
+                or budget <= 0 or not period_start < period_end:
             raise ValueError("need budget > 0 and period_start < period_end")
         self.budget, self.start, self.end = budget, period_start, period_end
         self.hysteresis, self.cooldown = hysteresis, cooldown_seconds

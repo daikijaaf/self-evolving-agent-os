@@ -1,6 +1,6 @@
 import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from cost import (BatchItem, BudgetBook, BurnThrottle, CadenceController,
+from cost import (BatchItem, ModelPrice, BudgetBook, BurnThrottle, CadenceController,
                   ContentCache, CostController, JudgeCandidate,
                   OutcomeLedger, burn_assessment, complexity_score,
                   compress_text, compression_plan, content_hash,
@@ -442,6 +442,55 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(plan["action"], "call")
         self.assertEqual(plan["tier"], "medium")   # capped from frontier
         self.assertTrue(plan["batch_only"])
+
+
+class InvalidMeasurementTest(unittest.TestCase):
+    """docs/122: NaN/bool/string shapes must not invert the gates."""
+    NAN = float("nan")
+
+    def test_budget_nan_never_allows(self):
+        book = BudgetBook(global_cap_tokens=100)
+        with self.assertRaises(ValueError):
+            book.authorize("r", "l", est_tokens=self.NAN)
+        with self.assertRaises(ValueError):
+            BudgetBook(global_cap_tokens=self.NAN)
+        with self.assertRaises(ValueError):
+            book.set_budget("r", "l", cap_cost=self.NAN)
+        with self.assertRaises(ValueError):
+            book.record("r", "l", tokens=self.NAN)  # poisoned the book
+        self.assertFalse(book.authorize("r", "l", est_tokens=101)["allowed"])
+        self.assertTrue(book.authorize("r", "l", est_tokens=50)["allowed"])
+
+    def test_burn_and_price_nan_raise(self):
+        with self.assertRaises(ValueError):
+            burn_assessment(budget=100, spent=self.NAN,
+                            period_start=0, period_end=100, now=50)
+        with self.assertRaises(ValueError):
+            ModelPrice("x", "small", self.NAN, 1)
+        with self.assertRaises(ValueError):
+            estimate_cost("small", self.NAN, 0)
+
+    def test_escalation_string_flags(self):
+        self.assertEqual(escalation("small", verified="no")["action"],
+                         "escalate")
+        self.assertEqual(escalation("small", verified=True)["action"],
+                         "accept")
+        self.assertEqual(escalation("small", disagrees="no")["action"],
+                         "accept")
+
+    def test_judge_family_and_availability(self):
+        r = route_judge([JudgeCandidate("j", "paid", family=" Claude ")],
+                        executor_family="claude")
+        self.assertIsNone(r["judge"])
+        with self.assertRaises(ValueError):
+            JudgeCandidate("j", "paid", available="no")
+
+    def test_cache_and_outcome_invalid(self):
+        cache = ContentCache()
+        with self.assertRaises(ValueError):
+            cache.put("k", "v", now=0, ttl=self.NAN)
+        with self.assertRaises(ValueError):
+            OutcomeLedger().record(cost=1, success="no")
 
 
 if __name__ == "__main__":

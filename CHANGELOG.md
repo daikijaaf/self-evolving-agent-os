@@ -1,3 +1,13 @@
+## 1.125.0
+- Cost/budget integrity (docs/122): NaN estimate, NaN cap and a NaN
+  recorded actual each inverted BudgetBook hard caps to allowed;
+  NaN burn read "normal"; verified="no" accepted; respelled judge
+  family evaded independence; NaN cache TTL was immortal. Now
+  finite non-bool guards at every cost entry point, exact-bool
+  flags, canonical judge-family identity. Real spend/price accuracy
+  unmeasured. Degrees held soul 81 / vessel 90 / proof 31. Update,
+  not Evolution.
+
 ## 1.124.0
 - Decision-safety integrity (docs/121): zero-width/fullwidth
   respellings of hard-stop verbs passed both gate copies and routed
