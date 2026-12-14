@@ -62,3 +62,24 @@ class HierarchyTest(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+class HierarchyIntegrityTest(unittest.TestCase):
+    def test_degenerate_delegation_denied(self):
+        nan=float("nan")
+        self.assertFalse(h.delegate_check("coordinator","executor",depth=nan)["allowed"])
+        self.assertFalse(h.delegate_check("coordinator","executor",depth=-5)["allowed"])
+        self.assertFalse(h.delegate_check("coordinator","executor",depth=True)["allowed"])
+        self.assertFalse(h.delegate_check("coordinator","executor",budget=nan,spent=10**9)["allowed"])
+        self.assertFalse(h.delegate_check("coordinator","executor",budget=100,spent=nan)["allowed"])
+        self.assertTrue(h.delegate_check("coordinator","worker")["allowed"])
+    def test_verify_claim_canonical_family(self):
+        self.assertFalse(h.verify_claim("c","e",judge_family=" Claude ",author_family="claude")["verified"])
+        self.assertFalse(h.verify_claim("c","e",judge_family="",author_family="claude")["verified"])
+    def test_handoff_nan_budget_invalid(self):
+        ho=h.Handoff(task="t",outcome="o",context="c",constraints="k",deliverable="d",verification="v",budget=float("nan"),stop_conditions="s")
+        self.assertFalse(ho.validate()["valid"])
+    def test_arbitrate_invalid_shapes_cannot_win(self):
+        r=h.arbitrate_branches([{"name":"a","evidence_score":float("nan")},{"name":"b","evidence_score":5}])
+        self.assertEqual(r["winner"],"b")
+        r=h.arbitrate_branches([{"name":"a","evidence_score":9,"safety_violations":"no"},{"name":"b","evidence_score":5}])
+        self.assertEqual(r["winner"],"b")

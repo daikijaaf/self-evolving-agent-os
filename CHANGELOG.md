@@ -1,3 +1,13 @@
+## 1.126.0
+- Hierarchy gate integrity (docs/123): depth/budget/spent NaN and
+  negative depth delegated freely; respelled or empty judge family
+  verified as independent; NaN handoff budget validated; invalid
+  arbitration shapes could win. Now finite non-bool guards,
+  canonical family identity, invalid shapes unmeasured/denied in
+  both hierarchy copies. VERSION lag (1.124.0 vs 1.125.0) fixed.
+  Skill-sync last-50 measured 44/44 accounted, waived 0. Degrees
+  held soul 81 / vessel 90 / proof 31. Update, not Evolution.
+
 ## 1.125.0
 - Cost/budget integrity (docs/122): NaN estimate, NaN cap and a NaN
   recorded actual each inverted BudgetBook hard caps to allowed;

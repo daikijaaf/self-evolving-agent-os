@@ -11,7 +11,9 @@ policy code cannot stop a harness that ignores it.
 """
 from __future__ import annotations
 
+import math
 import time
+import unicodedata
 import uuid
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
@@ -83,6 +85,18 @@ HANDOFF_REQUIRED = ("task", "outcome", "context", "constraints",
                     "stop_conditions")
 
 
+def _finite_nonneg(v):
+    return (isinstance(v,(int,float)) and not isinstance(v,bool)
+            and math.isfinite(v) and v>=0)
+
+def _canon_family(v):
+    if not isinstance(v,str):
+        return None
+    t="".join(c for c in unicodedata.normalize("NFKC",v)
+              if unicodedata.category(c)!="Cf").strip().casefold()
+    return t or None
+
+
 def hierarchy_show():
     return {
         "layers": [{"name": n, "index": i, "mandate": m,
@@ -113,6 +127,16 @@ def delegate_check(from_layer, to_layer, depth=0, budget=None,
         reasons.append(f"unknown to_layer '{to_layer}'")
     if reasons:
         return {"allowed": False, "reasons": reasons}
+    if not _finite_nonneg(depth) or int(depth)!=depth:
+        reasons.append(f"depth {depth!r} is not a finite "
+                       "non-negative integer; unmeasured, denied")
+        depth=MAX_DEPTH+1
+    if budget is not None and not _finite_nonneg(budget):
+        reasons.append(f"budget {budget!r} is not finite "
+                       "non-negative; unmeasured, denied")
+    if not _finite_nonneg(spent):
+        reasons.append(f"spent {spent!r} is not finite "
+                       "non-negative; unmeasured, denied")
     if to_layer not in DELEGATION[from_layer]:
         reasons.append(f"{from_layer} may not delegate to {to_layer} "
                        "(downward, role-scoped only)")
@@ -120,7 +144,8 @@ def delegate_check(from_layer, to_layer, depth=0, budget=None,
         reasons.append(f"depth {depth} exceeds MAX_DEPTH {MAX_DEPTH}")
     if from_layer == "worker" and depth >= MAX_DEPTH:
         reasons.append("worker at max depth may not delegate further")
-    if budget is not None:
+    if budget is not None and _finite_nonneg(budget) \
+            and _finite_nonneg(spent):
         share = BUDGET_SHARES[to_layer] * budget
         if spent > share:
             reasons.append(f"{to_layer} spent {spent} over layer "
@@ -184,6 +209,9 @@ class Handoff:
     def validate(self):
         missing = [f for f in HANDOFF_REQUIRED
                    if not getattr(self, f)]
+        if not _finite_nonneg(self.budget) or not self.budget:
+            if "budget" not in missing:
+                missing.append("budget")
         check = delegate_check(self.from_layer, self.to_layer,
                                depth=self.depth)
         return {"valid": not missing and check["allowed"],
@@ -201,9 +229,11 @@ def verify_claim(claim, evidence, judge_family=None,
         reasons.append("empty claim")
     if not evidence:
         reasons.append("no evidence attached; claim is assertion only")
-    if judge_family is None:
+    judge=_canon_family(judge_family)
+    if judge is None:
         reasons.append("no judge; unverified")
-    elif judge_family in (author_family, attacker_family):
+    elif judge in (_canon_family(author_family),
+                   _canon_family(attacker_family)):
         reasons.append("judge family equals author/attacker family; "
                        "not independent")
     return {"verified": not reasons, "reasons": reasons,
@@ -216,8 +246,15 @@ def arbitrate_branches(branches):
     ties keep both (minority preservation), never coin-flip."""
     if not branches:
         return {"winner": None, "reason": "no branches"}
+    def _clean(b):
+        sv=b.get("safety_violations",0)
+        es=b.get("evidence_score",0)
+        return (_finite_nonneg(sv) and sv==0
+                and isinstance(es,(int,float))
+                and not isinstance(es,bool) and math.isfinite(es)
+                and bool(b.get("name")))
     eligible = [b for b in branches
-                if not b.get("safety_violations")]
+                if isinstance(b,dict) and _clean(b)]
     if not eligible:
         return {"winner": None,
                 "reason": "all branches safety-vetoed; escalate"}

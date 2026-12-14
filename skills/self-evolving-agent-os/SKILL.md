@@ -709,3 +709,13 @@ finite non-bool guards at every cost entry point, exact-bool flags
 (verified/disagrees/available/success/reserve), canonical family
 identity. Caps bind only callers who ask/report; real spend
 unmeasured; proof 31 held; Update, not Evolution.
+
+## Hierarchy gate integrity (v1.126, docs/123)
+Delegation gate failed open on invalid measurement: depth NaN/
+negative/bool, budget NaN with spent 1e9, spent NaN all allowed;
+judge family " Claude " or "" verified as independent; NaN
+handoff budget validated; NaN evidence_score entered arbitration
+max. Now finite non-bool guards (depth integer), canonical family
+identity (NFKC/format-strip/casefold), empty judge = no judge,
+invalid arbitration shapes cannot win, both hierarchy copies.
+Alias families evade, undecided; proof 31 held; Update.
