@@ -519,3 +519,808 @@ different-family LLM participants are pluggable but unexercised.
   gate lower-bound >= 0.70 failed. Proxy not usable for tuning.
 - Rule extractor vs human: recall 0/48 non-none, predictions
   non-none 0/60, exact 12/60. Proof 31 held. See docs/59.
+
+## Media ingest aggregate (2026-12-12 17:31 JST)
+
+- Seventh media collection run: 23 items collected, 20 added after
+  URL/hash deduplication (3 duplicates skipped); 100 items
+  stored privately in total. Item text and URLs are not published;
+  counts only.
+- Added by source: TikTok 10, Yahoo! News Japan 10, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: Yahoo! News Japan 54, TikTok 46, X 0.
+- Cumulative by kind: watchlist 53, none 21, risk 16, action 9,
+  question 1.
+- Topics span 78 categories (largest: idol-dance 8,
+  obituary-entertainment 3, entertainment-family 3,
+  commerce-shopping 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-12 18:31 JST)
+
+- Eighth media collection run: 24 items collected, 15 added after
+  URL/hash deduplication (9 duplicates skipped); 115 items
+  stored privately in total. Item text and URLs are not published;
+  counts only.
+- Added by source: TikTok 12, Yahoo! News Japan 3, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 58, Yahoo! News Japan 57, X 0.
+- Cumulative by kind: watchlist 56, none 29, risk 17, action 11,
+  question 2.
+- Topics span 91 categories (largest: idol-dance 8,
+  obituary-entertainment 3, entertainment-family 3,
+  commerce-shopping 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-12 20:30 JST)
+
+- Tenth media collection run: 16 items seen (11 with a visible
+  source URL), 9 added after URL/hash deduplication
+  (2 duplicates skipped, 5 without a visible URL skipped);
+  146 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: Yahoo! News Japan 6, TikTok 3, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: Yahoo! News Japan 73, TikTok 73, X 0.
+- Cumulative by kind: watchlist 67, none 45, risk 21,
+  action 11, question 2.
+- Topics span 117 categories (largest: idol-dance 8,
+  obituary-entertainment 3, entertainment-family 3,
+  commerce-shopping 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-12 21:29 JST)
+
+- Eleventh media collection run: 25 items seen (20 with a visible
+  source URL), 14 added after URL/hash deduplication
+  (6 duplicates skipped, 5 without a visible URL skipped);
+  160 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: Yahoo! News Japan 7, TikTok 7, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: Yahoo! News Japan 80, TikTok 80, X 0.
+- Cumulative by kind: watchlist 70, none 54, risk 23,
+  action 11, question 2.
+- Topics span 130 categories (largest: idol-dance 8,
+  obituary-entertainment 3, entertainment-family 3,
+  commerce-shopping 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-12 22:29 JST)
+
+- Twelfth media collection run: 25 items seen (25 with a visible
+  source URL), 19 added after URL/hash deduplication
+  (6 duplicates skipped, 0 without a visible URL skipped);
+  179 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: Yahoo! News Japan 7, TikTok 12, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: Yahoo! News Japan 87, TikTok 92, X 0.
+- Cumulative by kind: watchlist 71, none 69, risk 25,
+  action 11, question 3.
+- Topics span 147 categories (largest: idol-dance 9,
+  obituary-entertainment 3, entertainment-family 3,
+  commerce-shopping 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-12 23:29 JST)
+
+- Thirteenth media collection run: 26 items seen (21 with a visible
+  source URL), 15 added after URL/hash deduplication
+  (6 duplicates skipped, 5 without a visible URL skipped);
+  194 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: Yahoo! News Japan 7, TikTok 8, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: Yahoo! News Japan 94, TikTok 100, X 0.
+- Cumulative by kind: none 80, watchlist 73, risk 26,
+  action 11, question 4.
+- Topics span 161 categories (largest: idol-dance 9,
+  obituary-entertainment 3, entertainment-family 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 00:29 JST)
+
+- Fourteenth media collection run: 13 items seen (13 with a visible
+  source URL), 6 added after URL/hash deduplication
+  (7 duplicates skipped, 0 without a visible URL skipped);
+  200 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: Yahoo! News Japan 6, TikTok 0, X 0
+  (X returned HTTP 403 access denied; TikTok explore rendered
+  blank after one reload; no bypass attempted for either).
+- Cumulative by source: Yahoo! News Japan 100, TikTok 100, X 0.
+- Cumulative by kind: none 82, watchlist 74, risk 28,
+  action 11, question 5.
+- Topics span 166 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 01:29 JST)
+
+- Fifteenth media collection run: 26 items seen (21 with a visible
+  source URL), 9 added after URL/hash deduplication
+  (12 duplicates skipped, 5 without a visible URL skipped);
+  209 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: Yahoo! News Japan 1, TikTok 8, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: Yahoo! News Japan 101, TikTok 108, X 0.
+- Cumulative by kind: none 84, watchlist 78, risk 28,
+  action 14, question 5.
+- Topics span 175 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 02:29 JST)
+
+- Sixteenth media collection run: 13 items seen (13 with a visible
+  source URL), 2 added after URL/hash deduplication
+  (11 duplicates skipped, 0 without a visible URL skipped);
+  211 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: Yahoo! News Japan 2, TikTok 0, X 0
+  (X returned HTTP 403 access denied; TikTok explore rendered
+  blank after one reload; no bypass attempted for either).
+- Cumulative by source: Yahoo! News Japan 103, TikTok 108, X 0.
+- Cumulative by kind: none 84, watchlist 80, risk 28,
+  action 14, question 5.
+- Topics span 177 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 07:29 JST)
+
+- Twenty-first media collection run: 30 items seen (25 with a visible
+  source URL), 16 added after URL/hash deduplication
+  (9 duplicates skipped, 5 without a visible URL skipped);
+  267 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: Yahoo! News Japan 4, TikTok 12, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: Yahoo! News Japan 108, TikTok 159, X 0.
+- Cumulative by kind: none 119, watchlist 88, risk 32,
+  action 19, question 9.
+- Topics span 231 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 08:29 JST)
+
+- Twenty-second media collection run: 29 items seen (24 with a visible
+  source URL), 18 added after URL/hash deduplication
+  (6 duplicates skipped, 5 without a visible URL skipped);
+  285 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: Yahoo! News Japan 7, TikTok 11, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: Yahoo! News Japan 115, TikTok 170, X 0.
+- Cumulative by kind: none 127, watchlist 93, risk 35,
+  action 20, question 10.
+- Topics span 249 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 09:29 JST)
+
+- Twenty-third media collection run: 30 items seen (25 with a visible
+  source URL), 18 added after URL/hash deduplication
+  (7 duplicates skipped, 5 without a visible URL skipped);
+  303 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: Yahoo! News Japan 6, TikTok 12, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: Yahoo! News Japan 121, TikTok 182, X 0.
+- Cumulative by kind: none 137, watchlist 96, risk 39,
+  action 20, question 11.
+- Topics span 267 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 11:29 JST)
+
+- Twenty-fifth media collection run: 32 items seen (27 with a visible
+  source URL), 21 added after URL/hash deduplication
+  (6 duplicates skipped, 5 without a visible URL skipped);
+  345 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: TikTok 14, Yahoo! News Japan 7, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 210, Yahoo! News Japan 135, X 0.
+- Cumulative by kind: none 159, watchlist 107, risk 40,
+  action 23, question 14, decision 2.
+- Topics span 308 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 13:29 JST)
+
+- Twenty-seventh media collection run: 34 items seen (29 with a visible
+  source URL), 22 added after URL/hash deduplication
+  (7 duplicates skipped, 5 without a visible URL skipped);
+  387 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: TikTok 16, Yahoo! News Japan 6, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 240, Yahoo! News Japan 147, X 0.
+- Cumulative by kind: none 183, watchlist 115, risk 44,
+  action 26, question 16, decision 3.
+- Topics span 348 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 14:29 JST)
+
+- Twenty-eighth media collection run: 13 items seen (13 with a visible
+  source URL), 6 added after URL/hash deduplication
+  (7 duplicates skipped, 0 without a visible URL skipped);
+  393 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: Yahoo! News Japan 6, TikTok 0, X 0
+  (TikTok rendered a blank screen after one reload with no
+  explicit error or rate-limit shown; X returned HTTP 403
+  access denied; no bypass attempted for either).
+- Cumulative by source: TikTok 240, Yahoo! News Japan 153, X 0.
+- Cumulative by kind: none 183, watchlist 119, risk 46,
+  action 26, question 16, decision 3.
+- Topics span 354 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 15:29 JST)
+
+- Twenty-ninth media collection run: 33 items collected with a
+  visible source URL, 25 added after URL/hash deduplication
+  (8 duplicates skipped, 5 without a visible URL skipped,
+  3 further items with a URL beyond the per-source cap not
+  collected); 418 items stored privately in total. Item text
+  and URLs are not published; counts only.
+- Added by source: TikTok 20, Yahoo! News Japan 5, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 260, Yahoo! News Japan 158, X 0.
+- Cumulative by kind: none 201, watchlist 124, risk 47,
+  action 27, question 16, decision 3.
+- Topics span 379 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 16:29 JST)
+
+- Thirtieth media collection run: 33 items collected with a
+  visible source URL, 27 added after URL/hash deduplication
+  (6 duplicates skipped, 5 without a visible URL skipped,
+  2 further items beyond the per-source cap not collected);
+  445 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: TikTok 20, Yahoo! News Japan 7, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 280, Yahoo! News Japan 165, X 0.
+- Cumulative by kind: none 217, watchlist 129, risk 48,
+  action 30, question 18, decision 3.
+- Topics span 406 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 17:29 JST)
+
+- Thirty-first media collection run: 33 items collected with a
+  visible source URL, 28 added after URL/hash deduplication
+  (5 duplicates skipped, 5 without a visible URL skipped,
+  2 further items beyond the per-source cap not collected);
+  473 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: TikTok 20, Yahoo! News Japan 8, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 300, Yahoo! News Japan 173, X 0.
+- Cumulative by kind: none 235, watchlist 137, risk 48,
+  action 30, question 19, decision 3, commitment 1.
+- Topics span 434 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 18:09 JST)
+
+- Thirty-second media collection run: 33 items collected with a
+  visible source URL, 22 added after URL/hash deduplication
+  (11 duplicates skipped, 5 without a visible URL skipped,
+  3 further items beyond the per-source cap not collected);
+  495 items stored privately in total. Item text and URLs are
+  not published; counts only.
+- Added by source: TikTok 20, Yahoo! News Japan 2, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 320, Yahoo! News Japan 175, X 0.
+- Cumulative by kind: none 249, watchlist 138, risk 49,
+  action 34, question 21, decision 3, commitment 1.
+- Topics span 455 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 18:29 JST)
+
+- Thirty-third media collection run: 31 items collected with a
+  visible source URL, 21 added after URL/hash deduplication
+  (10 duplicates skipped, 8 without a visible URL or caption
+  skipped); 516 items stored privately in total. Item text and
+  URLs are not published; counts only.
+- Added by source: TikTok 18, Yahoo! News Japan 3, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 338, Yahoo! News Japan 178, X 0.
+- Cumulative by kind: none 266, watchlist 139, risk 51,
+  action 35, question 21, decision 3, commitment 1.
+- Topics span 476 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Verification note: the browser report's Yahoo headlines did
+  not match their pickup IDs, so that set was discarded and
+  re-collected from the page text before storage.
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 19:29 JST)
+
+- Thirty-fourth media collection run: 28 items collected with a
+  visible source URL, 21 added after URL/hash deduplication
+  (7 duplicates skipped); 537 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 15, Yahoo! News Japan 6, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 353, Yahoo! News Japan 184, X 0.
+- Cumulative by kind: none 276, watchlist 145, risk 53,
+  action 37, question 22, decision 3, commitment 1.
+- Topics span 497 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Verification note: the browser report's Yahoo headlines did
+  not match their pickup/article IDs, so that set was discarded
+  and re-collected from the page text before storage.
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 20:29 JST)
+
+- Thirty-fifth media collection run: 24 items collected with a
+  verified source URL, 17 added after URL/hash deduplication
+  (7 duplicates skipped); 554 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 14, Yahoo! News Japan 3, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 367, Yahoo! News Japan 187, X 0.
+- Cumulative by kind: none 286, watchlist 148, risk 54,
+  action 38, question 24, decision 3, commitment 1.
+- Topics span 514 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Verification note: the browser report's Yahoo pickup IDs
+  belonged to an older ID series and did not match the
+  headlines, so those pairings were discarded; ranking items
+  and five topic items were verified from page text and
+  search before storage, and three topic headlines without a
+  verifiable URL were skipped.
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 21:29 JST)
+
+- Thirty-sixth media collection run: 25 items collected with a
+  verified source URL, 18 added after URL/hash deduplication
+  (7 duplicates skipped); 572 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 12, Yahoo! News Japan 6, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 379, Yahoo! News Japan 193, X 0.
+- Cumulative by kind: none 294, watchlist 152, risk 57,
+  action 41, question 24, decision 3, commitment 1.
+- Topics span 532 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Verification note: TikTok items without a verified URL (5)
+  and with truncated captions (3) were skipped; Yahoo access
+  ranking items were verified against the page text fetch and
+  matched the browser same-link headline/URL pairs.
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-13 23:29 JST)
+
+- Thirty-eighth media collection run: 28 items collected with a
+  verified source URL, 24 added after URL/hash deduplication
+  (4 duplicates skipped); 607 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 15, Yahoo! News Japan 9, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 403, Yahoo! News Japan 204, X 0.
+- Cumulative by kind: none 312, watchlist 160, risk 60,
+  action 43, question 28, decision 3, commitment 1.
+- Topics span 567 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Verification note: TikTok items with truncated captions (13),
+  without a caption (2), and in top button format without a
+  visible canonical URL (5) were skipped; Yahoo access ranking
+  headlines were verified against the page text fetch and
+  matched the browser same-link headline/URL pairs; two Yahoo
+  pickup URLs whose headline had updated since an earlier
+  record were counted as duplicates by URL and skipped.
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+
+## Media ingest aggregate (2026-12-14 00:29 JST)
+
+- Thirty-ninth media collection run: 29 items collected with a
+  verified source URL, 18 added after URL/hash deduplication
+  (11 duplicates skipped); 625 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 16, Yahoo! News Japan 2, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 419, Yahoo! News Japan 206, X 0.
+- Cumulative by kind: none 326, watchlist 163, risk 60,
+  action 44, question 28, decision 3, commitment 1.
+- Topics span 584 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Verification note: TikTok items with truncated captions (19),
+  with an unconfirmed caption match (1), and in top button format
+  without a visible canonical URL (5) were skipped, and further
+  scrolling stopped when a login dialog appeared; Yahoo items
+  were browser same-link headline/URL pairs, with 11 of 13
+  already recorded from earlier runs (overnight headlines
+  largely unchanged).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Media ingest aggregate (2026-12-14 02:29 JST)
+
+- Forty-first media collection run: 33 items collected with a
+  verified source URL, 21 added after URL/hash deduplication
+  (12 duplicates skipped); 669 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 20, Yahoo! News Japan 1, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 459, Yahoo! News Japan 210, X 0.
+- Cumulative by kind: none 347, watchlist 178, risk 61,
+  action 48, question 30, decision 4, commitment 1.
+- Topics span 626 categories (largest: idol-dance 9,
+  entertainment-family 4, obituary-entertainment 3,
+  commerce-shopping 3, food-asmr 3).
+- Verification note: TikTok items in top button format without
+  a visible canonical URL (5), without a caption (3), and over
+  the cap (1) were skipped; Yahoo items were browser same-link
+  headline/URL pairs, with 12 of 13 already recorded from
+  earlier runs (overnight headlines largely unchanged).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Media ingest aggregate (2026-12-14 04:29 JST)
+
+- Forty-third media collection run: 33 items collected with a
+  verified source URL, 20 added after URL/hash deduplication
+  (13 duplicates skipped); 709 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 20, Yahoo! News Japan 0, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 499, Yahoo! News Japan 210, X 0.
+- Cumulative by kind: none 372, watchlist 188, risk 62,
+  action 52, question 30, decision 4, commitment 1.
+- Topics span 661 categories (largest: idol-dance 9,
+  entertainment-family 4, commerce-shopping 4, food-asmr 4,
+  obituary-entertainment 3).
+- Verification note: TikTok items in top button format without
+  a visible canonical URL (5) and over the cap (3) were
+  skipped, with no login dialog and no scrolling; Yahoo items
+  were browser same-link headline/URL pairs, with all 13
+  already recorded from earlier runs (overnight headlines
+  largely unchanged).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Media ingest aggregate (2026-12-14 05:29 JST)
+
+- Forty-fourth media collection run: 33 items collected with a
+  verified source URL, 20 added after URL/hash deduplication
+  (13 duplicates skipped); 729 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 20, Yahoo! News Japan 0, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 519, Yahoo! News Japan 210, X 0.
+- Cumulative by kind: none 384, watchlist 195, risk 62,
+  action 53, question 30, decision 4, commitment 1.
+- Topics span 679 categories (largest: idol-dance 9,
+  entertainment-family 5, commerce-shopping 4, food-asmr 4,
+  hollywood-action-edit 4).
+- Verification note: TikTok items in top button format without
+  a visible canonical URL (5) and over the cap (3) were
+  skipped, with no login dialog and no scrolling; Yahoo items
+  were browser same-link headline/URL pairs, with all 13
+  already recorded from earlier runs (overnight headlines
+  largely unchanged).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Pilot cycle aggregate (2026-12-14 06:29 JST)
+
+- Register items: 99 total, 96 open, 3 done.
+- By kind: question 53, action 30, decision 7, gap 6, risk 3.
+- Decision queue: 54 (average age 4.5 days where measured;
+  52 with unmeasured age). Needs confirmation: 52.
+- Stale (7d): 0. Blocked: 0. Open conflicts: 0.
+- Corrections logged: 15. Audit entries: 1029.
+- This cycle: 2 unread-mention items ingested from chat list
+  previews (unopened), 1 reversible proxy decision recorded
+  (ingest and queue only; no opening, no sending), 3 auto-labels
+  from run-due, 0 high-risk escalations, top predicted risk 0.6994.
+- Missing due/source timestamps remain the largest measurement
+  gap: 91 items unmeasured on that axis.
+- Counts only; no names, content, or identifiers.
+
+## Media ingest aggregate (2026-12-14 07:29 JST)
+
+- Forty-sixth media collection run: 33 items collected with a
+  verified source URL, 27 added after URL/hash deduplication
+  (6 duplicates skipped); 777 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 20, Yahoo! News Japan 7, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 559, Yahoo! News Japan 218, X 0.
+- Cumulative by kind: none 420, watchlist 196, risk 63,
+  action 61, question 31, decision 5, commitment 1.
+- Topics span 724 categories (largest: idol-dance 9,
+  entertainment-family 5, commerce-shopping 4, food-asmr 4,
+  hollywood-action-edit 4).
+- Verification note: TikTok items in top button format without
+  a visible canonical URL (5) and over the cap (3) were
+  skipped, with no login dialog and no scrolling; Yahoo items
+  were browser same-link headline/URL pairs (top topics 8,
+  access ranking 5).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Media ingest aggregate (2026-12-14 09:29 JST)
+
+- Media collection run: 33 items collected with a verified
+  source URL, 21 added after URL/hash deduplication
+  (12 duplicates skipped); 825 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 17, Yahoo! News Japan 4, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 596, Yahoo! News Japan 229, X 0.
+- Cumulative by kind: none 457, watchlist 198, risk 68,
+  action 62, question 33, decision 6, commitment 1.
+- Topics span 766 categories (largest: idol-dance 9,
+  entertainment-family 5, hollywood-action-edit 5,
+  commerce-shopping 4, food-asmr 4).
+- Verification note: TikTok items without a visible canonical
+  URL (5), promotional (1), truncated caption (1), and over
+  the cap (1) were skipped, with no login and no scrolling;
+  Yahoo items were browser same-link headline/URL pairs
+  (top topics 8, access ranking 5).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Chief pilot cycle aggregate (2026-12-14 09:38 JST)
+
+- Register: 105 items (102 open, 3 done); by kind: question 54,
+  action 32, decision 10, gap 6, risk 3.
+- Decision queue: 55; needs confirmation: 53; stale (7d): 0;
+  blocked: 0; open conflicts: 0.
+- Cycle run: 5 auto-labels added, 2 high-risk escalations,
+  top predicted risk 0.6994 (heuristic baseline, not trained).
+- Missing due/source timestamp: 97 items unmeasured on that axis;
+  filling those fields remains the top data-quality gap.
+- Intake this cycle: 1 new tracked item, 1 existing item updated
+  with verified facts, 1 reversible proxy decision recorded;
+  0 external messages sent.
+- Monday board report generated privately. Aggregates only;
+  no names, content, or identifiers in this section.
+
+## Media ingest aggregate (2026-12-14 10:29 JST)
+
+- Media collection run: 33 items collected with a verified
+  source URL, 23 added after URL/hash deduplication
+  (10 duplicates skipped); 848 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 16, Yahoo! News Japan 7, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 612, Yahoo! News Japan 236, X 0.
+- Cumulative by kind: none 470, watchlist 198, risk 70,
+  action 63, question 40, decision 6, commitment 1.
+- Topics span 786 categories (largest: idol-dance 9,
+  entertainment-family 5, hollywood-action-edit 5,
+  commerce-shopping 4, food-asmr 4).
+- Verification note: TikTok items without a visible canonical
+  URL (5), promotional (1), no caption (1), and over
+  the cap (1) were skipped, with no login and one scroll;
+  Yahoo items were browser same-link headline/URL pairs
+  (top topics 8, access ranking 5).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Media ingest aggregate (2026-12-14 11:29 JST)
+
+- Media collection run: 33 items collected with a verified
+  source URL, 25 added after URL/hash deduplication
+  (8 duplicates skipped); 873 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 17, Yahoo! News Japan 8, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 629, Yahoo! News Japan 244, X 0.
+- Cumulative by kind: none 487, watchlist 198, risk 73,
+  action 65, question 43, decision 6, commitment 1.
+- Topics span 810 categories (largest: idol-dance 9,
+  entertainment-family 5, hollywood-action-edit 5,
+  commerce-shopping 4, food-asmr 4).
+- Verification note: TikTok items without a visible canonical
+  URL (5) and over the cap (3) were skipped, with no login
+  and no scrolling; Yahoo items were browser same-link
+  headline/URL pairs (top topics 8, access ranking 5).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Chief pilot cycle aggregate (2026-12-14 11:29 JST)
+
+- Register: 113 items (110 open, 3 done); by kind: question 56,
+  action 35, decision 12, gap 6, risk 4.
+- Decision queue: 58; needs confirmation: 55; stale (7d): 0;
+  blocked: 0; open conflicts: 0.
+- Cycle run: 4 auto-labels added, 1 high-risk escalation,
+  top predicted risk 0.6994 (heuristic baseline, not trained).
+- Missing due/source timestamp: 105 items unmeasured on that axis;
+  filling those fields remains the top data-quality gap.
+- Intake this cycle: 3 new tracked items, 2 duplicate updates
+  merged into existing items, 2 notifications discarded as noise,
+  1 reversible proxy decision recorded; 0 external messages sent.
+- Monday board report regenerated privately. Aggregates only;
+  no names, content, or identifiers in this section.
+
+## Media ingest aggregate (2026-12-14 12:29 JST)
+
+- Media collection run: 33 items collected with a verified
+  source URL, 25 added after URL/hash deduplication
+  (8 duplicates skipped); 898 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 16, Yahoo! News Japan 9, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 645, Yahoo! News Japan 253, X 0.
+- Cumulative by kind: none 507, watchlist 200, risk 75,
+  action 65, question 44, decision 6, commitment 1.
+- Topics span 833 categories (largest: idol-dance 9,
+  hollywood-action-edit 6, entertainment-family 5,
+  commerce-shopping 4, food-asmr 4).
+- Verification note: TikTok items without a visible canonical
+  URL (5) and promotional items (2) were skipped, with no
+  login and one scroll; Yahoo items were browser same-link
+  headline/URL pairs (top topics 8, access ranking 5).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Chief pilot cycle aggregate (2026-12-14 12:29 JST)
+
+- Register: 119 items (114 open, 5 done); by kind: question 57,
+  action 37, decision 14, gap 6, risk 5.
+- Decision queue: 60; needs confirmation: 57; stale (7d): 0;
+  blocked: 0; open conflicts: 0.
+- Cycle run: 5 auto-labels added, 0 high-risk escalations,
+  top predicted risk 0.6994 (heuristic baseline, not trained).
+- Missing due/source timestamp: 109 items unmeasured on that axis;
+  filling those fields remains the top data-quality gap.
+- Intake this cycle: 5 new tracked items, 1 item closed on
+  completion evidence, 8 reaction notifications discarded as
+  noise, 1 reversible proxy decision recorded; spending and
+  personnel-assignment items left in the owner decision queue;
+  0 external messages sent, 0 payments made.
+- Monday board report regenerated privately. Aggregates only;
+  no names, content, amounts, or identifiers in this section.
+
+## Media ingest aggregate (2026-12-14 16:29 JST)
+
+- Media collection run: 32 items collected with a verified
+  source URL, 22 added after URL/hash deduplication
+  (10 duplicates skipped); 942 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 16, Yahoo! News Japan 6, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 670, Yahoo! News Japan 272, X 0.
+- Cumulative by kind: none 535, watchlist 201, risk 78,
+  action 68, question 48, decision 11, commitment 1.
+- Topics span 874 categories (largest: idol-dance 9,
+  hollywood-action-edit 6, entertainment-family 5,
+  commerce-shopping 4, food-asmr 4).
+- Verification note: a first-pass TikTok list whose URLs could
+  not be verified from page links was discarded in full and
+  re-collected from page hrefs only; TikTok items without a
+  visible canonical URL (5), paid-partnership items (2) and an
+  item without caption text (1) were skipped, with no login
+  and one scroll; Yahoo items were browser same-link
+  headline/URL pairs (top topics 8, access ranking 5).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Media ingest aggregate (2026-12-14 17:29 JST)
+
+- Media collection run: 33 items collected with a verified
+  source URL, 29 added after URL/hash deduplication
+  (4 duplicates skipped); 971 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 19, Yahoo! News Japan 10, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 689, Yahoo! News Japan 282, X 0.
+- Cumulative by kind: none 553, watchlist 203, risk 80,
+  action 68, question 52, decision 14, commitment 1.
+- Topics span 899 categories (largest: idol-dance 9,
+  hollywood-action-edit 6, entertainment-family 5,
+  commerce-shopping 4, food-asmr 4).
+- Verification note: TikTok items without a visible canonical
+  URL (5) were skipped, with no login and one scroll; Yahoo
+  items were browser same-link headline/URL pairs (top topics
+  8, access ranking 5).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Hourly cycle aggregate (2026-12-14 18:29 JST)
+
+- Register items: 148 total, 140 open, 8 done.
+- By kind: question 72, action 46, decision 18, risk 6, gap 6.
+- Decision queue: 77 (average age 5.5 days; 75 age-unmeasured).
+- Needs confirmation: 70. Stale 7d: 0. Blocked: 0. Conflicts open: 0.
+- This cycle: 9 new items ingested from chat/mail previews,
+  1 item closed on owner-message evidence, 1 proxy decision
+  recorded; no external sends, no spending decisions proxied.
+- Auto-labels added this cycle: 11 (run-due triage);
+  escalated high-risk: 0; top predicted risk 0.6994
+  (heuristic baseline, not a trained model).
+- Audit entries: 1236. Corrections logged: 15.
+- Aggregates only; no names, content, or identifiers.
