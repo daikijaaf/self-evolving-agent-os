@@ -1,3 +1,16 @@
+## 1.121.0
+- Proof-remaining one definition (docs/118): proof_remaining carried
+  a second, looser claim_allowed than proxy_labels (docs/113),
+  measured: "Human-Labels" and "human_gold" with proxy evidence
+  allowed, n=NaN/True/0.5/inf counted as evidence; calibration
+  p=2,y=2 scored perfect Brier 0.0 in no bin, p=NaN poisoned the
+  aggregate; link_hit_rate(-5,10)=-1.0, queue completeness -1.0/1.5,
+  happiness_proxy(-3)=-3. Now claim_allowed is the one proxy_labels
+  definition re-exported (identity-tested), invalid calibration
+  pairs raise, invalid counts are unmeasured (None). Alias metric
+  names undecided. Degrees held soul 81 / vessel 90 / proof 31.
+  Update, not Evolution.
+
 ## 1.120.0
 - Thought ledger integrity (docs/117): the labeled-thought ledger
   manufactured evidence from invalid shapes, measured:

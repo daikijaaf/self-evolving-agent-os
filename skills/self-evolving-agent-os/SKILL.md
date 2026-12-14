@@ -656,3 +656,14 @@ canonicalizes strip+casefold, identical outcome replay is a
 no-op, the chain binds confidence+synthetic (legacy rows verify
 under the old formula). Detail-respelling evades, undecided;
 proof 31 held; Update, not Evolution.
+
+## Proof-remaining one definition (v1.121, docs/118)
+proof_remaining carried a second, looser claim_allowed than
+proxy_labels: respelled "Human-Labels" and "human_gold" with proxy
+evidence were allowed, n=NaN/True/inf counted as evidence;
+calibration p=2,y=2 scored perfect Brier in no bin, link rate
+-1.0/2.0, queue completeness -1.0/1.5, happiness proxy -3. Now
+claim_allowed is the one proxy_labels definition re-exported
+(identity-tested), invalid calibration pairs raise instead of
+dropping, invalid counts return None (unmeasured). Alias metric
+names evade, undecided; proof 31 held; Update, not Evolution.
