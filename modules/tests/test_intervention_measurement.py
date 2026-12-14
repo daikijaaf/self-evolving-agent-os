@@ -99,5 +99,46 @@ class TestAblationDeletion(unittest.TestCase):
             restorable=True, interaction_checked=True)["delete"])
 
 
+class TestInvalidShapesNeverClaim(unittest.TestCase):
+    def test_truthy_strings_do_not_claim(self):
+        self.assertIsNone(classify_evolution("no", "no", "no", "no", "no"))
+        self.assertEqual(classify_evolution(True, "no", True, True, True),
+                         "Update")
+        self.assertEqual(classify_intervention("no", "yes"), "unclassified")
+        self.assertEqual(classify_intervention(False, "no"), "unclassified")
+        r = intervention_report([{"needed": False, "occurred": "no"}, "x"])
+        self.assertEqual(r["counts"]["unclassified"], 2)
+        self.assertIsNone(r["unnecessary_rate"])
+
+    def test_autonomy_invalid_is_unmeasured(self):
+        m = autonomy_metrics([{"owner_adopted": "no", "resolved": True,
+                               "value": float("inf")}])
+        self.assertIsNone(m["owner_adoption_rate"])
+        self.assertIsNone(m["value_per_resolved"])
+
+    def test_record_task_refuses_invalid(self):
+        m = IndependentTaskMeasurement()
+        for args, kw in [(("a", "no"), {}),
+                         (("a", True), {"duration_s": float("nan")}),
+                         (("a", True), {"cost": -1}),
+                         (("", True), {}),
+                         (("a", True), {"unknown_task": "no"})]:
+            with self.assertRaises(ValueError):
+                m.record_task(*args, **kw)
+        m.record_task("a", True)
+        with self.assertRaises(ValueError):
+            m.record_task("a", True)
+
+    def test_ablation_nan_never_deletes(self):
+        d = ablation_deletion_decision(
+            float("nan"), float("nan"), float("nan"), 10,
+            safety_delta=float("nan"), restorable="no",
+            interaction_checked="no")
+        self.assertFalse(d["delete"])
+        self.assertFalse(ablation_deletion_decision(
+            -0.5, -1, -5, -10, restorable=True,
+            interaction_checked=True)["delete"])
+
+
 if __name__ == "__main__":
     unittest.main()

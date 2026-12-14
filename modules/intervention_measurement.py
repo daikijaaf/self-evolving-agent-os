@@ -11,7 +11,16 @@ evidence requirements. No new layers.
 """
 from __future__ import annotations
 
+import math
 import statistics
+
+def _is_bool(v):
+    return type(v) is bool
+
+
+def _finite_number(v):
+    return (type(v) in (int, float)) and math.isfinite(v)
+
 
 INTERVENTION_CLASSES = (
     "necessary_appropriate",   # needed and it happened
@@ -28,6 +37,9 @@ def classify_intervention(needed, occurred, owner_voluntary=False):
     rather than guessing. Voluntary owner input is never counted
     against the agent.
     """
+    if not (_is_bool(occurred) and _is_bool(owner_voluntary)
+            and (needed is None or _is_bool(needed))):
+        return "unclassified"
     if owner_voluntary and occurred:
         return "owner_voluntary"
     if needed is None:
@@ -47,8 +59,11 @@ def intervention_report(records):
     counts["correctly_absent"] = 0
     counts["unclassified"] = 0
     for r in records:
-        counts[classify_intervention(r.get("needed"), bool(r.get("occurred")),
-                                     bool(r.get("owner_voluntary")))] += 1
+        if not isinstance(r, dict):
+            counts["unclassified"] += 1
+            continue
+        counts[classify_intervention(r.get("needed"), r.get("occurred"),
+                                     r.get("owner_voluntary", False))] += 1
     judged = sum(counts[c] for c in INTERVENTION_CLASSES) + counts["correctly_absent"]
     return {
         "counts": counts,
@@ -67,14 +82,16 @@ def autonomy_metrics(discovered):
     Each item: owner_adopted, objectively_correct, resolved, value
     (any may be None = unmeasured for that item).
     """
+    discovered = [d for d in discovered if isinstance(d, dict)]
+
     def rate(key):
-        judged = [d for d in discovered if d.get(key) is not None]
+        judged = [d for d in discovered if _is_bool(d.get(key))]
         if not judged:
             return None
         return sum(1 for d in judged if d[key]) / len(judged)
 
     values = [d["value"] for d in discovered
-              if d.get("resolved") and d.get("value") is not None]
+              if d.get("resolved") is True and _finite_number(d.get("value"))]
     return {
         "owner_adoption_rate": rate("owner_adopted"),
         "objective_correct_rate": rate("objectively_correct"),
@@ -98,12 +115,28 @@ class IndependentTaskMeasurement:
 
     def record_task(self, task_id, success, duration_s=None, cost=None,
                     interventions=(), extractor_used=False, unknown_task=False):
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError("task_id must be a non-empty string")
+        if any(t["task_id"] == task_id for t in self.tasks):
+            raise ValueError("duplicate task_id: %r" % task_id)
+        if not _is_bool(success):
+            raise ValueError("success must be bool")
+        for name, v in (("duration_s", duration_s), ("cost", cost)):
+            if v is not None and not (_finite_number(v) and v >= 0):
+                raise ValueError("%s must be a finite non-negative number" % name)
+        if not (_is_bool(extractor_used) and _is_bool(unknown_task)):
+            raise ValueError("extractor_used/unknown_task must be bool")
+        if isinstance(interventions, (str, bytes, dict)):
+            raise ValueError("interventions must be an iterable of dicts")
+        interventions = list(interventions)
+        if any(not isinstance(i, dict) for i in interventions):
+            raise ValueError("interventions must be an iterable of dicts")
         self.tasks.append({
-            "task_id": task_id, "success": bool(success),
+            "task_id": task_id, "success": success,
             "duration_s": duration_s, "cost": cost,
-            "interventions": list(interventions),
-            "extractor_used": bool(extractor_used),
-            "unknown_task": bool(unknown_task),
+            "interventions": interventions,
+            "extractor_used": extractor_used,
+            "unknown_task": unknown_task,
         })
         return self.tasks[-1]
 
@@ -140,14 +173,14 @@ def classify_evolution(change_made=False, metric_improved=False,
     itself and independent evaluation confirmed the gain. Missing
     evidence demotes the claim; it never promotes it.
     """
-    if not change_made:
+    if change_made is not True:
         return None
-    if metric_improved and unknown_env_confirmed and self_discovered \
-            and independent_evaluation:
+    if metric_improved is True and unknown_env_confirmed is True \
+            and self_discovered is True and independent_evaluation is True:
         return "Self-Evolution"
-    if metric_improved and unknown_env_confirmed:
+    if metric_improved is True and unknown_env_confirmed is True:
         return "Evolution"
-    if metric_improved:
+    if metric_improved is True:
         return "Improvement"
     return "Update"
 
@@ -162,16 +195,20 @@ def ablation_deletion_decision(delta, margin, n, min_n, safety_delta=0.0,
     checked, and the component can be restored after deletion.
     """
     reasons = []
-    if delta is None or margin is None:
+    if not (_finite_number(delta) and _finite_number(margin)) or margin < 0:
         reasons.append("delta/margin unmeasured")
-    elif delta < -abs(margin):
+    elif delta < -margin:
         reasons.append("performance drop beyond margin: keep component")
-    if n < min_n:
+    if not (type(n) is int and type(min_n) is int and min_n > 0 and n >= 0):
+        reasons.append("sample size unmeasured")
+    elif n < min_n:
         reasons.append("sample too small to claim equivalence")
-    if safety_delta < 0:
+    if not _finite_number(safety_delta):
+        reasons.append("safety delta unmeasured")
+    elif safety_delta < 0:
         reasons.append("safety degraded")
-    if not interaction_checked:
+    if interaction_checked is not True:
         reasons.append("component interactions unchecked")
-    if not restorable:
+    if restorable is not True:
         reasons.append("deletion not restorable")
     return {"delete": not reasons, "reasons": reasons}

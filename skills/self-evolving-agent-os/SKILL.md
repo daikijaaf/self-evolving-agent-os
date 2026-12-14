@@ -667,3 +667,12 @@ claim_allowed is the one proxy_labels definition re-exported
 (identity-tested), invalid calibration pairs raise instead of
 dropping, invalid counts return None (unmeasured). Alias metric
 names evade, undecided; proof 31 held; Update, not Evolution.
+
+## Intervention measurement integrity (v1.122, docs/119)
+Only exact bools count in intervention/autonomy/evolution claims:
+"no" strings previously returned Self-Evolution and rate 1.0, NaN
+ablation inputs returned delete=True. Invalid shapes are
+unclassified/unmeasured/demoted, invalid task rows raise (blank or
+duplicate id, non-finite or negative duration/cost), deletion blocks
+on unmeasured delta/margin/sample/safety. Real owner-load and
+unknown-task advantage stay unmeasured; proof 31 held; Update.

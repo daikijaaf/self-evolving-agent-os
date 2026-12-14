@@ -1,3 +1,15 @@
+## 1.122.0
+- Intervention measurement integrity (docs/119): truthiness inverted
+  the claim gates, measured: classify_evolution with every flag the
+  string "no" returned Self-Evolution, occurred="no" counted
+  unnecessary at rate 1.0, autonomy rates 1.0 from "no" with
+  value NaN/inf, task measurement accepted success="no", duplicate/
+  blank ids, NaN duration and inf cost at success_rate 1.0, and
+  ablation deletion returned delete=True on all-NaN inputs. Now only
+  exact bools count, invalid is unclassified/unmeasured/demoted,
+  invalid task rows raise, and deletion blocks on unmeasured inputs.
+  Degrees held soul 81 / vessel 90 / proof 31. Update, not Evolution.
+
 ## 1.121.0
 - Proof-remaining one definition (docs/118): proof_remaining carried
   a second, looser claim_allowed than proxy_labels (docs/113),
