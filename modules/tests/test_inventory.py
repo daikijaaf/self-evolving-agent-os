@@ -309,3 +309,23 @@ class TestCanonicalIdentityIntegrity(unittest.TestCase):
             self.assertEqual(cycle_governor(
                 {**ok, "proof_hole": hole},
                 prior_audits=audits)["decision"], "block", hole)
+
+    def test_malformed_rows_counted_not_crashing(self):
+        # docs/136
+        from modules.inventory import (closure_audit, cycle_governor,
+                                       history_backtest, ledger_summary)
+        s = ledger_summary(["x", 42, None, {"constant": "user"}])
+        self.assertEqual((s["entries"], s["detached"]), (4, 3))
+        self.assertIsNone(s["owner_minutes_total"])
+        ok = {"constant": "user", "proof_hole": "h",
+              "proof_measurement": "m", "proof_falsifier": "f"}
+        self.assertEqual(cycle_governor(
+            ok, prior_statuses=None,
+            prior_audits=None)["decision"], "allow")
+        h = history_backtest([42, None, "proof x"])
+        self.assertEqual(h["unclassified_unmeasured"], 2)
+        self.assertEqual(history_backtest(None)["commits"], 0)
+        self.assertEqual(closure_audit("x")["status"],
+                         "not_auditable")
+        self.assertEqual(closure_audit(ok, outcome="done")["status"],
+                         "unclosed_unmeasured")

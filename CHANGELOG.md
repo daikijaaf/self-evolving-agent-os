@@ -1,3 +1,12 @@
+## 1.139.0
+- Inventory malformed-row integrity (docs/136): non-dict ledger
+  rows crashed ledger_summary, losing all accounting;
+  cycle_governor crashed on missing history, history_backtest
+  on non-string subjects, closure_audit on non-record
+  proposal/outcome. Malformed now counts detached/unmeasured,
+  never crashes, normal shapes unchanged. Degrees held
+  soul 81 / vessel 90 / proof 31; Update, not Evolution.
+
 ## 1.138.0
 - Observer registry integrity (docs/135): the mutable OBSERVERS
   registry let self-observation flip to independent (coverage

@@ -124,6 +124,11 @@ def ledger_summary(entries):
         counts[result["status"]] += 1
         if result["status"] == "inventory":
             by_constant[e["constant"]] += 1
+        if not isinstance(e, dict):
+            # docs/136: a malformed row is detached, counted; it
+            # must not crash the whole summary (measured:
+            # AttributeError lost every other row's accounting).
+            continue
         for field, bucket in (("owner_minutes", owner_minutes),
                               ("owner_minutes_saved_measured",
                                saved_minutes)):
@@ -242,7 +247,9 @@ _PROBLEM = ("problem", "contradiction", "observer", "inventory",
 
 
 def classify_commit_subject(subject):
-    s = (subject or "").lower()
+    # docs/136: a non-string subject is unclassified/unmeasured,
+    # never a crash and never silently detached.
+    s = subject.lower() if isinstance(subject, str) else ""
     if any(k in s for k in _GATE):
         return "gate_hardening_detached"
     if any(k in s for k in _PROBLEM):
@@ -253,6 +260,10 @@ def classify_commit_subject(subject):
 
 
 def history_backtest(subjects):
+    if isinstance(subjects, (str, bytes)) or \
+            not hasattr(subjects, "__iter__"):
+        subjects = []
+    subjects = list(subjects)
     counts = {"gate_hardening_detached": 0, "problem_statement": 0,
               "proof_measurement": 0, "unclassified_unmeasured": 0}
     for s in subjects:
@@ -288,6 +299,15 @@ def cycle_governor(proposed, prior_statuses=(), prior_audits=()):
     (empty-spin rule), unless it names a proof hole.
     Returns {decision: allow|block, reasons, accounting}.
     """
+    # docs/136: missing history is empty history, not a crash;
+    # it neither blocks nor allows by itself.
+    if not hasattr(prior_statuses, "__iter__") or \
+            isinstance(prior_statuses, (str, bytes, dict)):
+        prior_statuses = ()
+    if not hasattr(prior_audits, "__iter__") or \
+            isinstance(prior_audits, (str, bytes, dict)):
+        prior_audits = ()
+    prior_audits = list(prior_audits)
     accounting = cycle_accounting(proposed)
     reasons = list(accounting["problems"])
     # docs/97: repeating a hole whose last audit is unclosed, or
@@ -361,14 +381,20 @@ def closure_audit(proposed, outcome=None):
     never closed (docs/91). A proposal that was itself detached
     is not_auditable: there was no commitment to close.
     """
-    accounting = cycle_accounting(proposed or {})
+    # docs/136: non-record proposal/outcome read as absent
+    # (not_auditable / unclosed_unmeasured), never a crash.
+    if not isinstance(proposed, dict):
+        proposed = {}
+    if not isinstance(outcome, dict):
+        outcome = {}
+    accounting = cycle_accounting(proposed)
     hole = accounting["proof_hole"]
     base = {"proof_hole": hole, "proof": PROOF,
-            "parent_hole": (proposed or {}).get("parent_hole"),
-            "parent_closed": bool((outcome or {}).get("parent_closed")
+            "parent_hole": proposed.get("parent_hole"),
+            "parent_closed": bool(outcome.get("parent_closed")
                                   is True),
-            "measurement": (proposed or {}).get("proof_measurement"),
-            "falsifier": (proposed or {}).get("proof_falsifier")}
+            "measurement": proposed.get("proof_measurement"),
+            "falsifier": proposed.get("proof_falsifier")}
     if accounting["status"] != "accounted" or not hole:
         return {**base, "status": "not_auditable",
                 "reasons": accounting["problems"] or ["no proof hole"]}

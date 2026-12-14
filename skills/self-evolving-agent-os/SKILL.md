@@ -843,3 +843,12 @@ untimed, or bool-value shapes; classify_layer non-bool
 disappeared reads undecided. String observed values stay
 legitimate. Observer field effect unmeasured; soul 81 /
 vessel 90 / proof 31 held; Update, not Evolution.
+
+## Inventory malformed-row integrity (v1.139, docs/136)
+Malformed records count, never crash: non-dict ledger rows are
+detached, missing governor history is empty, non-string backtest
+subjects are unclassified_unmeasured, non-record closure
+proposal/outcome read not_auditable/unclosed_unmeasured. A crash
+loses the whole summary and spends owner time re-deriving it.
+Inventory unit still constructed/pending; soul 81 / vessel 90 /
+proof 31 held; Update, not Evolution.
