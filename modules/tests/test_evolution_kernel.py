@@ -434,3 +434,53 @@ class T13(unittest.TestCase):
         test_skill_sync_html_is_code)
     test_skill_sync_fixture_data_is_code = staticmethod(
         test_skill_sync_fixture_data_is_code)
+
+def test_kernel_nonadopt_surfaces_never_mint():
+    # docs/126: adopt() was hardened (docs/112) but the other
+    # kernel surfaces still minted independence/improvement/
+    # approval, and rollback restored forged state.
+    nan, inf = float("nan"), float("inf")
+    a = ModelAdapter(" Claude ", lambda p: p)
+    assert pick_judge("claude", [a]) is None
+    assert pick_judge("", [ModelAdapter("qwen", lambda p: p)]) is None
+    assert adopt(0.5, 0.6, "ｃｌａｕｄｅ", "claude")["decision"] == "reject"
+    ok = {"period": "p", "segment": "s", "why": "w"}
+    r = answer_gate(clarify=ok, provenance={"source": " ", "owner": "o"},
+                    author_family="claude", critic_family=" Claude ")
+    assert r["route"] == "blocked"
+    r = answer_gate(clarify=ok, provenance={"source": "s", "owner": "o"},
+                    author_family="claude", critic_family=" Claude ",
+                    skill_age_days=nan)
+    assert not r["critic_independent"] and r["accuracy_cap"] is None
+    assert stale_doc_cap(0, base=2.0) is None
+    assert stale_doc_cap(-inf) is None and stale_doc_cap(True) is None
+    c = benchmark_compare({"acc": 0.5, "loss_cost": 10}, {"acc": inf})
+    assert not c["acc"]["improved"] and c["acc"]["status"] == "unmeasured"
+    assert c["loss_cost"]["status"] == "unmeasured"  # vanished, not dropped
+    assert benchmark_compare({"acc": 0.5}, {"acc": 0.6})["acc"]["improved"]
+    assert not prediction_admissible(True)
+    assert not prediction_admissible("3") and prediction_admissible(7)
+    assert correction_item("x", owner_approved="no")["status"] == "pending_owner"
+    assert correction_item("x", owner_approved=True)["status"] == "approved"
+    state = {"a": [1]}; snap = snapshot(state); state["a"].append(2)
+    assert rollback(snap, {"a": 9})["restored"] == {"a": [1]}
+    for bad in ({"state": {"evil": 1}, "hash": "deadbeef"},
+                dict(snap, state={"a": [999]})):
+        try:
+            rollback(bad, {"a": 2}); assert False, bad
+        except ValueError:
+            pass
+    h = memory_hygiene([{"text": "x", "ts": 2000, "weight": 1.0}], now=1000)
+    assert h["kept"][0]["weight"] == 1.0  # future ts: no amplification
+    for fn in (lambda: memory_hygiene([{"text": "y", "weight": nan}], now=1),
+               lambda: memory_hygiene([], now=1, stale_days=0),
+               lambda: classify_ja_errors(
+                   [{"text": "t", "predicted": "no", "actual": False}])):
+        try:
+            fn(); assert False
+        except ValueError:
+            pass
+
+class T14(unittest.TestCase):
+    test_kernel_nonadopt_surfaces_never_mint = staticmethod(
+        test_kernel_nonadopt_surfaces_never_mint)

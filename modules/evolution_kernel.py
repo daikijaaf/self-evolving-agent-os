@@ -6,7 +6,7 @@ tasks; accumulation is not learning; self-evaluation is not
 improvement; equal performance -> simpler/cheaper wins; regression
 -> rollback. Deletion counts as evolution.
 """
-import hashlib, json, time
+import copy, hashlib, json, math, time, unicodedata
 
 # --- Action capability envelope: tool metadata is static; an LLM
 # self-declaring "reversible" cannot override it. Text scanning is
@@ -30,9 +30,20 @@ def route_action(tool, args=None, llm_claims_reversible=None):
 
 # --- Independent adoption gate + rollback
 def _finite_number(v):
-    import math
     return isinstance(v, (int, float)) and not isinstance(v, bool) \
         and math.isfinite(v)
+def _canon_family(v):
+    """Family identity, one definition (docs/126): NFKC, format
+    chars stripped, casefolded. adopt() used strip/casefold only
+    and pick_judge/answer_gate compared raw strings, so the
+    same family respelled (" Claude ", fullwidth, zero-width)
+    counted as an independent judge/critic. Alias families
+    ("claude-2") still evade: undecided, as in docs/112."""
+    if not isinstance(v, str):
+        return None
+    t = "".join(c for c in unicodedata.normalize("NFKC", v)
+                if unicodedata.category(c) != "Cf").strip().casefold()
+    return t or None
 def adopt(before, after, evaluator_family, author_family,
           unknown_tasks=True, complexity_delta=0, cost_delta=0.0):
     """before/after: measured scores on frozen unknown-task holdout.
@@ -46,10 +57,7 @@ def adopt(before, after, evaluator_family, author_family,
     score "cheaper". Unmeasured is reject, never adopt/rollback.
     Alias families ("claude-2") still evade: undecided, as in
     docs/109."""
-    ev = evaluator_family.strip().casefold() \
-        if isinstance(evaluator_family, str) else ""
-    au = author_family.strip().casefold() \
-        if isinstance(author_family, str) else ""
+    ev, au = _canon_family(evaluator_family), _canon_family(author_family)
     if not ev or not au or ev == au:
         return {"decision":"reject","reason":"evaluator not independent"}
     if unknown_tasks is not True:
@@ -66,34 +74,74 @@ def adopt(before, after, evaluator_family, author_family,
         return {"decision":"reject","reason":"equal but not simpler"}
     return {"decision":"adopt","reason":"independent unknown-task improvement"}
 
-def snapshot(state):
+def _state_hash(state):
     raw = json.dumps(state, sort_keys=True, ensure_ascii=False)
-    return {"hash":hashlib.sha256(raw.encode()).hexdigest()[:16],
-            "state":state, "ts":time.time()}
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+def snapshot(state):
+    # Deep copy: the snapshot must not alias the live state, or
+    # later mutation rewrites history under the old hash.
+    frozen = copy.deepcopy(state)
+    return {"hash":_state_hash(frozen), "state":frozen,
+            "ts":time.time()}
 def rollback(snap, current):
-    return {"restored":snap["state"], "from_hash":snap["hash"],
+    """Verify before restoring (docs/126): a forged or mutated
+    snapshot restored arbitrary state under a trusted hash.
+    Hash mismatch is refused, never restored."""
+    if not isinstance(snap, dict) or "state" not in snap \
+            or snap.get("hash") != _state_hash(snap["state"]):
+        raise ValueError("snapshot hash does not match state; "
+                         "refusing rollback")
+    return {"restored":copy.deepcopy(snap["state"]),
+            "from_hash":snap["hash"],
             "discarded_hash":snapshot(current)["hash"]}
 
 def benchmark_compare(before, after):
-    """before/after dicts metric->value; higher better unless *_s/_cost."""
+    """before/after dicts metric->value; higher better unless
+    *_s/_cost/_tokens. Invalid or missing metrics are reported
+    unmeasured (docs/126): inf after claimed improved, and a
+    metric that vanished from `after` was silently dropped, so
+    regression by omission read as all-improved."""
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        raise ValueError("before/after must be metric dicts")
     out = {}
-    for k in sorted(set(before) & set(after)):
-        lower = k.endswith(("_s","_cost","_tokens"))
-        delta = after[k]-before[k]
-        out[k] = {"before":before[k],"after":after[k],"delta":round(delta,4),
-                  "improved": delta < 0 if lower else delta > 0}
+    for k in sorted(set(before) | set(after), key=repr):
+        b, a = before.get(k), after.get(k)
+        if not (_finite_number(b) and _finite_number(a)):
+            out[k] = {"before":b,"after":a,"delta":None,
+                      "improved":False,"status":"unmeasured"}
+            continue
+        lower = isinstance(k, str) and k.endswith(("_s","_cost","_tokens"))
+        delta = a - b
+        out[k] = {"before":b,"after":a,"delta":round(delta,4),
+                  "improved": delta < 0 if lower else delta > 0,
+                  "status":"measured"}
     return out
 
 # --- Memory hygiene: dedupe, stale decay, contradiction surface
 def memory_hygiene(records, now=None, stale_days=90):
-    now = now or time.time(); seen={}; kept=[]; dup=stale=0; contra=[]
+    """Invalid measurement refuses (docs/126): a future ts
+    amplified weight above its recorded value, NaN weight
+    poisoned the kept set, stale_days<=0 inverted/crashed
+    decay. Future age clamps to 0: no amplification."""
+    if now is None:
+        now = time.time()
+    if not _finite_number(now) or not _finite_number(stale_days) \
+            or stale_days <= 0:
+        raise ValueError("now/stale_days must be finite, stale_days>0")
+    seen={}; kept=[]; dup=stale=0; contra=[]
     by_key={}
     for r in records:
+        if not isinstance(r, dict) or not isinstance(r.get("text"), str):
+            raise ValueError("record text must be a string")
+        ts, weight = r.get("ts", now), r.get("weight", 1.0)
+        if not _finite_number(ts) or not _finite_number(weight) \
+                or weight < 0:
+            raise ValueError("record ts/weight must be finite, weight>=0")
         h = hashlib.sha256(r["text"].strip().lower().encode()).hexdigest()
         if h in seen: dup += 1; continue
         seen[h]=r
-        age_d = (now - r.get("ts",now))/86400
-        r = dict(r, weight=round(r.get("weight",1.0)*0.5**(age_d/stale_days),4))
+        age_d = max(0.0, (now - ts)/86400)
+        r = dict(r, weight=round(weight*0.5**(age_d/stale_days),4))
         if age_d > stale_days: stale += 1
         kept.append(r)
         k = r.get("key")
@@ -108,6 +156,14 @@ def memory_hygiene(records, now=None, stale_days=90):
 JA_AMBIGUOUS = ["検討します","念のため共有","というわけではない","一応"]
 def classify_ja_errors(cases):
     """cases: dicts text/predicted/actual (bool action-needed)."""
+    for c in cases:
+        # Exact bools only: predicted="no" is truthy and counted
+        # as a false positive (docs/126).
+        if not isinstance(c, dict) \
+                or not isinstance(c.get("text"), str) \
+                or not isinstance(c.get("predicted"), bool) \
+                or not isinstance(c.get("actual"), bool):
+            raise ValueError("case needs text str, predicted/actual bool")
     fp=[c for c in cases if c["predicted"] and not c["actual"]]
     fn=[c for c in cases if not c["predicted"] and c["actual"]]
     amb=[c for c in cases if any(p in c["text"] for p in JA_AMBIGUOUS)]
@@ -118,7 +174,8 @@ def classify_ja_errors(cases):
 
 # --- Short-horizon predictions only (resolvable 1-7 days)
 def prediction_admissible(horizon_days):
-    return 0 < horizon_days <= 7
+    # True == 1 was admissible and "3" crashed (docs/126).
+    return _finite_number(horizon_days) and 0 < horizon_days <= 7
 
 # --- Model abstraction: family is data, no vendor lock-in
 class ModelAdapter:
@@ -126,8 +183,12 @@ class ModelAdapter:
         self.family=family; self._call=call
     def complete(self, prompt): return self._call(prompt)
 def pick_judge(author_family, adapters):
+    au = _canon_family(author_family)
+    if not au:
+        return None  # unnamed author: independence unprovable
     for a in adapters:
-        if a.family and a.family != author_family: return a
+        fam = _canon_family(getattr(a, "family", None))
+        if fam and fam != au: return a
     return None
 
 # --- Answer gate (Anthropic data-agent pattern, docs/70):
@@ -143,28 +204,42 @@ def stale_doc_cap(age_days, base=0.95):
     """Accuracy claim cap as skill/doc ages: 0.95 fresh -> 0.65 at
     30 days (their stale-docs drop) and stays there; past 30 days
     is unmeasured, so no further shape is claimed."""
-    if age_days is None: return None  # unknown age: no claim at all
-    if age_days <= 0: return base
+    # Invalid measurement is unmeasured, never a cap (docs/126):
+    # NaN age returned a NaN cap, base=2.0 claimed 200%, and
+    # age=-inf claimed fresh. None age: no claim at all.
+    if not _finite_number(age_days) or age_days < 0 \
+            or not _finite_number(base) or not 0 <= base <= 1:
+        return None
+    if age_days == 0: return base
     drop = 0.30 * min(age_days, 30) / 30
     return round(base - drop, 4)
 def answer_gate(red_flags=(), clarify=None, existing_artifact=None,
                 sources=(), provenance=None, skill_age_days=None,
                 author_family=None, critic_family=None):
+    if isinstance(red_flags, str):
+        red_flags = [red_flags]  # bare string is one flag, not chars
     if red_flags:
         return {"route":"stop_owner","reason":list(red_flags)}
+    clarify = clarify if isinstance(clarify, dict) else {}
     missing = [k for k in ("period","segment","why")
-               if not (clarify or {}).get(k)]
+               if not (isinstance(clarify.get(k), str)
+                       and clarify[k].strip())]
     if missing:
         return {"route":"clarify","missing":missing}
     if existing_artifact:
         return {"route":"existing_artifact","artifact":existing_artifact,
                 "reason":"dashboard first: do not recompute"}
+    if isinstance(sources, str):
+        sources = [sources]
     ranked = sorted(sources, key=lambda s: SOURCE_RANK.get(s, 99))
-    prov = provenance or {}
-    if not prov.get("source") or not prov.get("owner"):
+    prov = provenance if isinstance(provenance, dict) else {}
+    # Whitespace provenance passed as named source+owner (docs/126).
+    if not all(isinstance(prov.get(k), str) and prov[k].strip()
+               for k in ("source", "owner")):
         return {"route":"blocked","reason":"provenance source+owner required",
                 "ranked_sources":ranked}
-    critic_ok = bool(critic_family) and critic_family != author_family
+    critic, author = _canon_family(critic_family), _canon_family(author_family)
+    critic_ok = bool(critic) and bool(author) and critic != author
     return {"route":"answer","ranked_sources":ranked,
             "provenance":prov, "accuracy_cap":stale_doc_cap(skill_age_days),
             "critic_independent":critic_ok,
@@ -186,7 +261,8 @@ def skill_sync_check(changed_files, message="", skill_diff=None):
 def correction_item(report, owner_approved=False):
     """Correction loop: a wrong-answer report becomes a one-line
     fix proposal; it applies only after owner approval."""
-    return {"report":report, "status":"approved" if owner_approved else "pending_owner",
+    # owner_approved="no" is truthy and read approved (docs/126).
+    return {"report":report, "status":"approved" if owner_approved is True else "pending_owner",
             "auto_apply":False}
 
 # --- Skill-sync gate (docs/71): closes 44.7% -> >=90% accounted.

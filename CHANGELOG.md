@@ -1,3 +1,18 @@
+## 1.129.0
+- Evolution-kernel non-adopt integrity (docs/126): adopt() was
+  hardened (docs/112) but pick_judge/answer_gate compared raw
+  family strings, so " Claude " judged/critiqued claude as
+  independent; benchmark inf claimed improved and vanished
+  metrics were dropped; snapshot aliased live state and
+  rollback restored forged hashes; future ts amplified memory
+  weight, predicted="no" counted FP, owner_approved="no" read
+  approved, stale cap NaN/base=2.0 claimed. Now one canonical
+  family identity, unmeasured benchmark rows, hash-verified
+  deep-copy rollback, finite non-bool guards. Suite: 492 tests
+  pass (includes one untracked other-workstream test file, not
+  committed). Degrees held soul 81 / vessel 90 / proof 31.
+  Update, not Evolution.
+
 ## 1.128.0
 - Human-gold score/export integrity (docs/125): one gold row
   duplicated 100x claimed n_gold=100, precision/recall 1.0;

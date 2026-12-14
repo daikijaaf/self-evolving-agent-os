@@ -742,3 +742,14 @@ id 1, mixed ids crashed agreement. Now typed id identity
 (str/int, bool refused) and duplicate/label/join refusals
 everywhere. Provenance still caller-asserted, undecided;
 proof 31 held; Update, not Evolution.
+
+## Evolution-kernel integrity (v1.129, docs/126)
+adopt() was hardened but the kernel around it minted claims:
+respelled same family picked as judge / read independent
+critic, benchmark inf improved and vanished metrics dropped,
+snapshot aliased live state and rollback restored forged
+hashes, future ts amplified memory weight, "no" strings read
+as FP/approved, NaN stale cap. Now canonical family identity
+everywhere, unmeasured benchmark rows, hash-verified
+deep-copy rollback, finite non-bool guards. Alias families
+undecided; proof 31 held; Update, not Evolution.
