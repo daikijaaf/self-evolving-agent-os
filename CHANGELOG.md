@@ -1,3 +1,19 @@
+## 1.118.0
+- Opinion gate integrity (docs/115): the gates scoping autonomy
+  inverted on unmeasured input, measured: autonomy_scope(NaN,
+  reversible)="autonomous" and (NaN, irreversible)=
+  "owner-confirm" instead of "owner"; inf/1.5/True competence
+  and reversible="no" also autonomous; " Role "/"ROLE" evaded
+  the proliferation freeze; whitespace fields closed a proof
+  hole, calibrated a degree and ran a cycle; degree value
+  NaN/"high" claimed calibrated; training minimum=0 let zero
+  human-validated examples train; link_hit_rate(-5,10)=-1.0
+  and (10,-5)=2.0 identifiable. Now invalid shapes take each
+  gate's safest verdict (owner/frozen/demoted/blocked/park/
+  unidentifiable), kind identity canonicalizes. Alias kinds
+  still evade, undecided. Degrees held soul 81 / vessel 90 /
+  proof 31. Update, not Evolution.
+
 ## 1.117.0
 - Credibility integrity (docs/114): the central credibility score
   turned a failed measurement into the maximum claim, measured:

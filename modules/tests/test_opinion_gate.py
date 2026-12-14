@@ -38,5 +38,25 @@ class OpinionGateTest(unittest.TestCase):
         self.assertTrue(r["identifiable"])
         self.assertAlmostEqual(r["hit_rate"], 0.9)
 
+    def test_unmeasured_shapes_never_expand_scope(self):
+        # docs/115: NaN competence fell through comparisons into the
+        # strongest scope; respelled kinds evaded the freeze.
+        for bad in (float("nan"), float("inf"), 1.5, True, "0.9"):
+            self.assertEqual(og.autonomy_scope(bad, True), "owner")
+            self.assertEqual(og.autonomy_scope(bad, False), "owner")
+        self.assertEqual(og.autonomy_scope(0.9, "no"), "owner")
+        self.assertFalse(og.proliferation_allowed(" Role ")["allowed"])
+        self.assertFalse(og.proliferation_allowed(
+            "skill", " ", " ", " ")["allowed"])
+        self.assertEqual(og.degree_report(
+            "x", float("nan"), " ", " ", " ")["status"], "demoted")
+        self.assertEqual(og.degree_report(
+            "", "high", "a", "b", "c")["status"], "demoted")
+        self.assertFalse(og.training_allowed(50.5)["allowed"])
+        self.assertFalse(og.training_allowed(0, minimum=0)["allowed"])
+        self.assertFalse(og.cycle_worth_running(" ", " ")["run"])
+        for a, b in ((-5, 10), (10, -5), (True, 1), (float("nan"), 1)):
+            self.assertFalse(og.link_hit_rate(a, b)["identifiable"])
+
 if __name__ == "__main__":
     unittest.main()

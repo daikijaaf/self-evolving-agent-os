@@ -621,3 +621,15 @@ as 3 independent corroborations. Now non-finite/bool/non-numeric
 refuse inside credibility.py (finite overshoot still clamps),
 kind/independence identity canonicalize strip+casefold. Alias
 keys evade, undecided; proof 31 held; Update, not Evolution.
+
+## Opinion gate integrity (v1.118, docs/115)
+autonomy_scope(NaN, reversible) was "autonomous" and (NaN,
+irreversible) "owner-confirm": a failed competence measurement
+expanded scope and weakened the owner stop. inf/1.5/True and
+reversible="no" also autonomous; " Role " evaded the
+proliferation freeze; whitespace fields closed proof holes and
+calibrated degrees; link_hit_rate reported -1.0/2.0
+identifiable. Now invalid shapes take the safest verdict
+(owner/frozen/demoted/blocked/park/unidentifiable), kind
+canonicalizes strip+casefold. Alias kinds evade, undecided;
+proof 31 held; Update, not Evolution.
