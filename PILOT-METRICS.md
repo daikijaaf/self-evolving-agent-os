@@ -1324,3 +1324,18 @@ different-family LLM participants are pluggable but unexercised.
   (heuristic baseline, not a trained model).
 - Audit entries: 1236. Corrections logged: 15.
 - Aggregates only; no names, content, or identifiers.
+
+## Hourly cycle aggregate (2026-12-14 19:29 JST)
+
+- Register items: 152 total, 144 open, 8 done.
+- By kind: question 73, action 48, decision 19, risk 6, gap 6.
+- Decision queue: 80 (average age 5.5 days; 78 age-unmeasured).
+- Needs confirmation: 73. Stale 7d: 0. Blocked: 0. Conflicts open: 0.
+- This cycle: 3 new items ingested from chat/mail previews,
+  0 items closed, 1 proxy decision recorded; no external
+  sends, no spending decisions proxied.
+- Auto-labels added this cycle: 4; escalated high-risk: 0;
+  top predicted risk 0.6994 (heuristic baseline, not a
+  trained model).
+- Audit entries: 1252. Corrections logged: 15.
+- Aggregates only; no names, content, or identifiers.
