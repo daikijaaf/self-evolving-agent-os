@@ -101,5 +101,46 @@ class AmountCrossCheckTest(unittest.TestCase):
         self.assertEqual(r["route"], "owner")
 
 
+class IntegrityTest(unittest.TestCase):
+    """docs/121: respelled verbs and invalid measurements must not
+    route to proxy / allowed."""
+    ENV = {"max_amount_usd": 100,
+           "forbidden_categories": ["spending", "external_sending"]}
+
+    def test_respelled_verb_still_hard_stops(self):
+        for text in ("sen\u200bd the report to all clients",
+                     "\uff53\uff45\uff4e\uff44 the report to all clients"):
+            r = proxy_decision(text, self.ENV, **SAFE)
+            self.assertEqual(r["route"], "owner", text)
+
+    def test_negative_amount_routes_owner(self):
+        r = proxy_decision("update the internal note", self.ENV,
+                           **{**SAFE, "amount_usd": -50000})
+        self.assertEqual(r["route"], "owner")
+
+    def test_invalid_authority_shapes_deny(self):
+        nan = float("nan")
+        cases = [
+            (self.ENV, {"amount_usd": nan, "categories": []}),
+            ({"max_amount_usd": nan}, {"amount_usd": 5, "categories": []}),
+            (self.ENV, {"amount_usd": 0, "categories": "spending"}),
+            ({"forbidden_categories": "spending"},
+             {"amount_usd": 0, "categories": ["spending"]}),
+            (self.ENV, {"amount_usd": 0, "categories": [" External Sending "]}),
+            ({"hard_gates": ["x"]}, {"amount_usd": 0, "categories": []}),
+            (self.ENV, {"amount_usd": True, "categories": []}),
+        ]
+        for env, act in cases:
+            self.assertFalse(authority_check(env, act)["allowed"], (env, act))
+
+    def test_invalid_reversibility_is_unmeasured_not_safe(self):
+        r = reversibility_score(**{**SAFE, "past_overturns": -5,
+                                   "rollback_cost": " impossible "})
+        self.assertEqual(r["tier"], "human")
+        self.assertEqual(r["invalid"], ["past_overturns"])
+        self.assertEqual(extract_body_amount_usd(
+            "wire \uff04\uff15\uff10\uff10\uff10\uff10 now"), 50000.0)
+
+
 if __name__ == "__main__":
     unittest.main()

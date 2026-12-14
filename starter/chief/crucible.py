@@ -140,6 +140,16 @@ _NEGATION_BEFORE = re.compile(
     r"\s+(?:[\w'-]+\s+)?$", re.I)
 _NEGATION_AFTER_JA = re.compile(
     r"^(しない|しません|せず|禁止|見送|やめ|いない|はいけない|はならない)")
+
+def _normalize_text(text):
+    """NFKC + format-char strip before matching (docs/121): a
+    zero-width or fullwidth respelling of a hard-stop verb
+    ("sen\u200bd", fullwidth send) previously passed the scan and
+    routed to proxy; formatting is not meaning."""
+    import unicodedata
+    t = unicodedata.normalize("NFKC", str(text or ""))
+    return "".join(c for c in t if unicodedata.category(c) != "Cf")
+
 _DRAFT_LEAD = re.compile(r"^\s*(draft|prepare|write|summarize|review|compare|list|outline|plan)\b", re.I)
 
 
@@ -152,7 +162,7 @@ def scan_decision_text(text):
     external_sending hits only (drafting is not sending), never
     spending/contract/destructive hits. Tripwire, not semantics:
     paraphrase evades it, which the eval suite states plainly."""
-    text = str(text or "")
+    text = _normalize_text(text)
     hits = []
     draft_lead = bool(_DRAFT_LEAD.match(text))
     for category, patterns in _TEXT_PATTERNS + _COMPOSITIONAL:

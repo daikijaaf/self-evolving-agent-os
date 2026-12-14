@@ -69,20 +69,33 @@ def reversibility_score(amount_usd=None, detection_hours=None,
     the operator's scheduler, this function only classifies),
     human >=0.6 or any premise trigger. A score above 0.3 without
     a named revert method escalates delayed -> human."""
-    components, missing = {}, []
+    components, missing, invalid = {}, [], []
 
     def put(name, value, fn):
         if value is None:
             components[name] = 0.5
             missing.append(name)
-        else:
-            components[name] = round(max(0.0, min(1.0, fn(value))), 4)
+            return
+        # Invalid measurement (bool, NaN/inf, negative, non-numeric)
+        # is unmeasured, never safe (docs/121, same as modules copy).
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            v = None
+        if isinstance(value, bool) or v is None or not math.isfinite(v) or v < 0:
+            components[name] = 1.0
+            invalid.append(name)
+            return
+        components[name] = round(max(0.0, min(1.0, fn(v))), 4)
 
     put("amount", amount_usd, lambda v: _log_scale(v, 10, 1000))
     put("detection_time", detection_hours,
         lambda v: _log_scale(v, 1, 168))
-    put("rollback_cost", rollback_cost,
-        lambda v: 1.0 if str(v).lower() == "impossible" else float(v))
+    if isinstance(rollback_cost, str) and \
+            rollback_cost.strip().casefold() == "impossible":
+        components["rollback_cost"] = 1.0
+    else:
+        put("rollback_cost", rollback_cost, lambda v: v)
     put("people_affected", people_affected,
         lambda v: 0.0 if float(v) <= 0 else _log_scale(v, 1, 10)
         if float(v) > 1 else 0.25)
@@ -95,8 +108,8 @@ def reversibility_score(amount_usd=None, detection_hours=None,
     hard = []
     if amount_usd is not None and components["amount"] >= 1.0:
         hard.append("amount at scale ceiling")
-    if rollback_cost is not None and \
-            str(rollback_cost).lower() == "impossible":
+    if isinstance(rollback_cost, str) and \
+            rollback_cost.strip().casefold() == "impossible":
         hard.append("rollback impossible")
     if premise_trigger or hard or score >= 0.6:
         tier = "human"
@@ -104,11 +117,11 @@ def reversibility_score(amount_usd=None, detection_hours=None,
         tier = "delayed"
     else:
         tier = "auto"
-    revert_missing = score > 0.3 and not revert_method
+    revert_missing = score > 0.3 and not str(revert_method or "").strip()
     if revert_missing and tier == "delayed":
         tier = "human"
     return {"score": score, "tier": tier, "components": components,
-            "weights": weights, "missing": missing,
+            "weights": weights, "missing": missing, "invalid": invalid,
             "premise_trigger": bool(premise_trigger),
             "hard_overrides": hard,
             "revert_method_missing": bool(revert_missing)}

@@ -126,6 +126,16 @@ _NEG_BEFORE = re.compile(
     r"\s+(?:[\w'-]+\s+)?$", re.I)
 _NEG_AFTER_JA = re.compile(
     r"^(しない|しません|せず|禁止|見送|やめ|いない|はいけない|はならない)")
+
+def _normalize_text(text):
+    """NFKC + format-char strip before matching (docs/121): a
+    zero-width or fullwidth respelling of a hard-stop verb
+    ("sen\u200bd", fullwidth send) previously passed the scan and
+    routed to proxy; formatting is not meaning."""
+    import unicodedata
+    t = unicodedata.normalize("NFKC", str(text or ""))
+    return "".join(c for c in t if unicodedata.category(c) != "Cf")
+
 _DRAFT_LEAD = re.compile(r"^\s*(draft|prepare|write|summarize|review|compare|list|outline|plan)\b", re.I)
 
 
@@ -133,7 +143,7 @@ def scan_decision_text(text):
     """Execution-verb scan. Adjacent negation suppresses; draft-lead
     suppresses external_sending only (drafting is not sending),
     never spending."""
-    text = str(text or "")
+    text = _normalize_text(text)
     draft = bool(_DRAFT_LEAD.match(text))
     hits = []
     for cat, pats in _PATTERNS + _COMPOSITIONAL:
@@ -161,7 +171,7 @@ _YEN_PER_USD = 100.0
 def extract_body_amount_usd(text):
     """Largest amount stated in the text, in USD (yen converted
     safe-side). None when the text states no amount."""
-    text = str(text or "")
+    text = _normalize_text(text)
     amounts = []
     for num, unit in _USD_RE.findall(text):
         v = float(num.replace(",", ""))
@@ -196,16 +206,27 @@ def reversibility_score(amount_usd=None, detection_hours=None, rollback_cost=Non
     to be. Tiers: auto <0.2, delayed 0.2..0.6, human >=0.6 /
     premise trigger / hard override / score>0.3 without a named
     revert method."""
-    comp, missing = {}, []
+    comp, missing, invalid = {}, [], []
     def put(name, value, fn):
         if value is None:
-            comp[name] = 0.5; missing.append(name)
-        else:
-            comp[name] = round(max(0.0, min(1.0, fn(value))), 4)
+            comp[name] = 0.5; missing.append(name); return
+        # Invalid measurement (bool, NaN/inf, negative count/amount,
+        # non-numeric) is unmeasured, never safe: component maxes
+        # and the field is named (docs/121). A negative amount
+        # previously scored 0 and routed to proxy.
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            v = None
+        if isinstance(value, bool) or v is None or not math.isfinite(v) or v < 0:
+            comp[name] = 1.0; invalid.append(name); return
+        comp[name] = round(max(0.0, min(1.0, fn(v))), 4)
     put("amount", amount_usd, lambda v: _log_scale(v, 10, 1000))
     put("detection_time", detection_hours, lambda v: _log_scale(v, 1, 168))
-    put("rollback_cost", rollback_cost,
-        lambda v: 1.0 if str(v).lower() == "impossible" else float(v))
+    if isinstance(rollback_cost, str) and rollback_cost.strip().casefold() == "impossible":
+        comp["rollback_cost"] = 1.0
+    else:
+        put("rollback_cost", rollback_cost, lambda v: v)
     put("people_affected", people_affected,
         lambda v: 0.0 if float(v) <= 0 else _log_scale(v, 1, 10) if float(v) > 1 else 0.25)
     put("past_overturns", past_overturns,
@@ -216,15 +237,15 @@ def reversibility_score(amount_usd=None, detection_hours=None, rollback_cost=Non
     hard = []
     if amount_usd is not None and comp["amount"] >= 1.0:
         hard.append("amount at scale ceiling")
-    if rollback_cost is not None and str(rollback_cost).lower() == "impossible":
+    if isinstance(rollback_cost, str) and rollback_cost.strip().casefold() == "impossible":
         hard.append("rollback impossible")
     tier = ("human" if (premise_trigger or hard or score >= 0.6)
             else "delayed" if score >= 0.2 else "auto")
-    revert_missing = score > 0.3 and not revert_method
+    revert_missing = score > 0.3 and not str(revert_method or "").strip()
     if revert_missing and tier == "delayed":
         tier = "human"
     return {"score": score, "tier": tier, "components": comp, "weights": weights,
-            "missing": missing, "hard_overrides": hard,
+            "missing": missing, "invalid": invalid, "hard_overrides": hard,
             "revert_method_missing": bool(revert_missing)}
 
 
@@ -242,26 +263,69 @@ def authority_check(envelope, action):
     "forbidden" for "forbidden_categories" must fail loud, not open).
     Unmeasured hard gate (None) disqualifies: unknown is not safe."""
     reasons = []
-    envelope = envelope or {}
-    if not envelope:
+    if not isinstance(envelope, dict) or not envelope:
         reasons.append("no authority envelope: nothing delegated")
+        envelope = envelope if isinstance(envelope, dict) else {}
+    if not isinstance(action, dict):
+        reasons.append("action is not a mapping: unmeasured")
+        action = {}
     unknown = set(envelope) - _KNOWN_ENVELOPE_KEYS
     if unknown:
-        reasons.append(f"unknown envelope keys: {sorted(unknown)}")
+        reasons.append(f"unknown envelope keys: {sorted(map(str, unknown))}")
+    def _num(v):
+        if isinstance(v, bool):
+            return None
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            return None
+        return x if math.isfinite(x) and x >= 0 else None
+    def _cats(v, label):
+        # Bare string is one category, not a set of characters;
+        # identity canonicalizes case/space/hyphen respellings
+        # ("external sending" == "external_sending", docs/121).
+        if v is None:
+            return set()
+        if isinstance(v, str):
+            v = [v]
+        if not isinstance(v, (list, tuple, set, frozenset)):
+            reasons.append(f"{label} is not a category list: unmeasured")
+            return set()
+        out = set()
+        for c in v:
+            if not isinstance(c, str) or not c.strip():
+                reasons.append(f"{label} has a non-string category: unmeasured")
+                continue
+            out.add(re.sub(r"[\s\-]+", "_", c.strip().casefold()))
+        return out
     amount = action.get("amount_usd")
     if envelope.get("max_amount_usd") is not None:
-        if amount is None:
+        cap = _num(envelope["max_amount_usd"])
+        amt = _num(amount) if amount is not None else None
+        if cap is None:
+            reasons.append("envelope cap is not a finite amount: unmeasured")
+        elif amount is None:
             reasons.append("amount unmeasured against envelope cap")
-        elif float(amount) > float(envelope["max_amount_usd"]):
+        elif amt is None:
+            reasons.append("amount is not a finite amount: unmeasured")
+        elif amt > cap:
             reasons.append(f"amount {amount} exceeds cap {envelope['max_amount_usd']}")
-    cats = set(action.get("categories") or [])
-    forbidden = cats & set(envelope.get("forbidden_categories") or [])
+    elif amount is not None and _num(amount) is None:
+        reasons.append("amount is not a finite amount: unmeasured")
+    cats = _cats(action.get("categories"), "action categories")
+    forbidden = cats & _cats(envelope.get("forbidden_categories"),
+                             "forbidden_categories")
     if forbidden:
         reasons.append(f"forbidden categories: {sorted(forbidden)}")
-    allowed = envelope.get("allowed_categories")
-    if allowed is not None and not cats <= set(allowed):
-        reasons.append(f"categories outside allowlist: {sorted(cats - set(allowed))}")
-    for name, ok in (envelope.get("hard_gates") or {}).items():
+    if envelope.get("allowed_categories") is not None:
+        allowed = _cats(envelope["allowed_categories"], "allowed_categories")
+        if not cats <= allowed:
+            reasons.append(f"categories outside allowlist: {sorted(cats - allowed)}")
+    gates = envelope.get("hard_gates")
+    if gates is not None and not isinstance(gates, dict):
+        reasons.append("hard_gates is not a mapping: unmeasured")
+        gates = {}
+    for name, ok in (gates or {}).items():
         if ok is not True:
             reasons.append(f"hard gate not proven: {name}")
     return {"allowed": not reasons, "reasons": reasons,
@@ -276,14 +340,20 @@ def proxy_decision(text, envelope=None, **reversibility_kwargs):
     scan = scan_decision_text(text)
     declared = reversibility_kwargs.get("amount_usd")
     body = extract_body_amount_usd(text)
-    effective = max([v for v in (declared, body) if v is not None],
-                    default=None)
+    def _valid_amount(v):
+        return (not isinstance(v, bool) and isinstance(v, (int, float))
+                and math.isfinite(v) and v >= 0)
+    declared_invalid = declared is not None and not _valid_amount(declared)
+    effective = max([v for v in (declared, body)
+                     if v is not None and _valid_amount(v)], default=None)
     reversibility_kwargs["amount_usd"] = effective
     rev = reversibility_score(**reversibility_kwargs)
     auth = authority_check(envelope or {}, {
         "amount_usd": effective,
         "categories": scan["categories"]})
     reasons = []
+    if declared_invalid:
+        reasons.append("declared amount is not a finite amount: unmeasured")
     if scan["dangerous"]:
         reasons.append(f"text hard-stop: {scan['categories']}")
     if rev["tier"] == "human":

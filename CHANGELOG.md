@@ -1,3 +1,15 @@
+## 1.124.0
+- Decision-safety integrity (docs/121): zero-width/fullwidth
+  respellings of hard-stop verbs passed both gate copies and routed
+  to proxy; negative declared amount scored safest; authority_check
+  allowed NaN amount/cap, bare-string and respelled categories,
+  bool amount, and crashed on list hard_gates; " impossible "
+  rollback crashed. Now scan/amount extraction normalize NFKC and
+  strip format chars, invalid measurements are unmeasured (deny /
+  owner / component max, named), category identity canonicalizes.
+  Paraphrase evasion undecided. Degrees held soul 81 / vessel 90 /
+  proof 31. Update, not Evolution.
+
 ## 1.123.0
 - Chain owner-boundary integrity (docs/120): owner kinds respelled
   six ways ("external sending", "external-sending", zero-width,

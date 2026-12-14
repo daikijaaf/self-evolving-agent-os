@@ -688,3 +688,14 @@ depends_on raise; schedule() revalidates mutated steps, rejects
 canonical duplicates, and blocks owner dependents under
 respelled dependency names. Synonym kinds (e.g. "payment") are
 not mapped, undecided; proof 31 held; Update, not Evolution.
+
+## Decision-safety integrity (v1.124, docs/121)
+The standing-stop gate itself: respelled hard-stop verbs
+(zero-width, fullwidth) passed both gate copies (modules +
+starter crucible/core) and routed to proxy; negative amount
+scored safest; NaN amount/cap, bare-string/respelled categories
+and bool amount were allowed. Now NFKC + format-char strip
+before scan/amount extraction, invalid measurement denies /
+routes owner / maxes the component and is named, category
+identity folds case/space/hyphen. Paraphrase evasion undecided;
+proof 31 held; Update, not Evolution.
