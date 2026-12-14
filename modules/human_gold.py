@@ -33,10 +33,39 @@ def write_jsonl(path, rows):
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
 
 
+def _id_key(value, who):
+    """Typed id identity: True must not collide with 1, "1" not with 1,
+    and unhashable/blank ids are data errors, not silent non-matches."""
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        raise ValueError(f"{who}: id {value!r} is not a str/int id")
+    if isinstance(value, str) and not value.strip():
+        raise ValueError(f"{who}: blank id")
+    return (type(value).__name__, value)
+
+
+def _row(r, who):
+    if not isinstance(r, dict) or "id" not in r:
+        raise ValueError(f"{who}: row {r!r} has no id")
+    return _id_key(r["id"], who)
+
+
 def blind_queue(queue, already_labeled_ids):
-    """Unlabeled items with predictions stripped: blind means blind."""
-    return [{"id": r["id"], "line": r["line"]} for r in queue
-            if r["id"] not in already_labeled_ids]
+    """Unlabeled items with predictions stripped: blind means blind.
+
+    Duplicate queue ids refuse: labeling the same line twice would
+    mint two gold rows from one human judgment (docs/125)."""
+    done = {_id_key(i, "labeled") for i in already_labeled_ids}
+    seen, out = set(), []
+    for r in queue:
+        key = _row(r, "queue")
+        if key in seen:
+            raise ValueError(f"queue: duplicate id {r['id']!r}")
+        seen.add(key)
+        if "line" not in r:
+            raise ValueError(f"queue: id {r['id']!r} has no line")
+        if key not in done:
+            out.append({"id": r["id"], "line": r["line"]})
+    return out
 
 
 def label_interactive(queue_path, out_path, input_fn=input, print_fn=print):
@@ -46,6 +75,7 @@ def label_interactive(queue_path, out_path, input_fn=input, print_fn=print):
         done = load_jsonl(out_path)
     except FileNotFoundError:
         pass
+    _rater_map(done, "existing gold")  # refuse dup/invalid prior gold
     todo = blind_queue(queue, {r["id"] for r in done})
     print_fn(f"{len(todo)} to label. Kinds: {' '.join(KINDS)} (q to stop)")
     for item in todo:
@@ -66,11 +96,12 @@ def label_interactive(queue_path, out_path, input_fn=input, print_fn=print):
 def _rater_map(rows, who):
     out = {}
     for r in rows:
-        if r["id"] in out:
+        key = _row(r, who)
+        if key in out:
             raise ValueError(f"{who}: duplicate id {r['id']!r}")
-        if r["gold"] not in KINDS:
-            raise ValueError(f"{who}: gold {r['gold']!r} not in KINDS")
-        out[r["id"]] = r["gold"]
+        if r.get("gold") not in KINDS:
+            raise ValueError(f"{who}: gold {r.get('gold')!r} not in KINDS")
+        out[key] = (r["id"], r["gold"])
     return out
 
 
@@ -86,28 +117,47 @@ def agreement(a_rows, b_rows):
     """
     a = _rater_map(a_rows, "a")
     b = _rater_map(b_rows, "b")
-    shared = sorted(set(a) & set(b))
+    shared = sorted(set(a) & set(b), key=repr)  # mixed str/int ids
     coverage = {"shared": len(shared), "a_only": len(a) - len(shared),
                 "b_only": len(b) - len(shared)}
     if not shared:
         return coverage
-    agree = sum(a[i] == b[i] for i in shared)
+    agree = sum(a[i][1] == b[i][1] for i in shared)
     po = agree / len(shared)
-    ca, cb = Counter(a[i] for i in shared), Counter(b[i] for i in shared)
+    ca = Counter(a[i][1] for i in shared)
+    cb = Counter(b[i][1] for i in shared)
     pe = sum(ca[k] / len(shared) * cb[k] / len(shared) for k in KINDS)
     kappa = (po - pe) / (1 - pe) if pe < 1 else None
     return {**coverage, "agreement": round(po, 4),
             "cohens_kappa": round(kappa, 4) if kappa is not None else None,
-            "disagreements": [i for i in shared if a[i] != b[i]]}
+            "disagreements": [a[i][0] for i in shared
+                              if a[i][1] != b[i][1]]}
 
 
 def score(queue_rows, gold_rows):
     """Precision/recall of machine predictions against human gold.
-    'none' gold = not extractable; predicted null = abstained."""
-    pred = {r["id"]: (r.get("predicted") or "none") for r in queue_rows}
+    'none' gold = not extractable; predicted null = abstained.
+
+    Refuses shapes that mint evidence (docs/125): duplicate gold ids
+    (one judgment counted n times), duplicate queue ids (last-wins
+    prediction), labels outside KINDS on either side, and gold ids
+    absent from the queue (a data mismatch, not an abstention)."""
+    pred = {}
+    for r in queue_rows:
+        key = _row(r, "queue")
+        if key in pred:
+            raise ValueError(f"queue: duplicate id {r['id']!r}")
+        p = r.get("predicted")
+        if p is not None and p not in KINDS:
+            raise ValueError(f"queue: predicted {p!r} not in KINDS")
+        pred[key] = p or "none"
+    gold = _rater_map(gold_rows, "gold")
+    missing = [v[0] for k, v in gold.items() if k not in pred]
+    if missing:
+        raise ValueError(f"gold ids not in queue: {missing!r}")
     tp = fp = fn = exact = 0
-    for r in gold_rows:
-        g, p = r["gold"], pred.get(r["id"], "none")
+    for key, (_id, g) in gold.items():
+        p = pred[key]
         exact += g == p
         if g != "none" and p == g:
             tp += 1
@@ -117,10 +167,22 @@ def score(queue_rows, gold_rows):
             fn += 1
     prec = tp / (tp + fp) if tp + fp else None
     rec = tp / (tp + fn) if tp + fn else None
-    return {"n_gold": len(gold_rows), "exact_match": exact,
+    return {"n_gold": len(gold), "exact_match": exact,
             "precision": round(prec, 4) if prec is not None else None,
             "recall": round(rec, 4) if rec is not None else None,
             "tp": tp, "fp": fp, "fn": fn}
+
+
+def export_rows(rows):
+    """Clean gold set; refuses duplicate ids / invalid kinds so a
+    bogus row cannot be laundered into gold by exporting it."""
+    _rater_map(rows, "export")
+    out = []
+    for r in rows:
+        if "line" not in r:
+            raise ValueError(f"export: id {r['id']!r} has no line")
+        out.append({"id": r["id"], "line": r["line"], "kind": r["gold"]})
+    return out
 
 
 def main(argv):
@@ -132,9 +194,8 @@ def main(argv):
     elif cmd == "score":
         print(json.dumps(score(load_jsonl(argv[2]), load_jsonl(argv[3])), indent=1))
     elif cmd == "export":
-        rows = load_jsonl(argv[2])
-        write_jsonl(argv[3], [{"id": r["id"], "line": r["line"], "kind": r["gold"]}
-                               for r in rows])
+        rows = export_rows(load_jsonl(argv[2]))
+        write_jsonl(argv[3], rows)
         print(f"exported {len(rows)} gold rows to {argv[3]}")
     else:
         print(__doc__)

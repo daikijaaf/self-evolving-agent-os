@@ -1,3 +1,15 @@
+## 1.128.0
+- Human-gold score/export integrity (docs/125): one gold row
+  duplicated 100x claimed n_gold=100, precision/recall 1.0;
+  duplicate queue ids flipped the scored prediction last-wins;
+  invalid gold/predicted labels became silent fp/fn; export
+  laundered kind "bogus" and duplicates into clean gold; a
+  gold id missing from the queue fabricated recall 0.0; True
+  collided with id 1; mixed str/int ids crashed agreement.
+  Now typed id identity and duplicate/label/join refusals in
+  blind/agreement/score/export/label-resume. Degrees held
+  soul 81 / vessel 90 / proof 31. Update, not Evolution.
+
 ## 1.127.0
 - Proof sprint/micro integrity (docs/124): proxy evidence raised
   human components under respelled names ("Human_Gold",

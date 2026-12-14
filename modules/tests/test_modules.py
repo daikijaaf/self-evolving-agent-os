@@ -4,7 +4,7 @@ from premise_gate import Premise, PremiseGate
 from decision_safety import scan_decision_text, reversibility_score, authority_check, proxy_decision
 from thought_ledger import ThoughtLedger
 from holdout_discipline import bonferroni, benjamini_hochberg, validate_split, ClaimRegistry, no_signal_worlds
-from human_gold import blind_queue, agreement, score
+from human_gold import blind_queue, agreement, score, export_rows
 
 
 class PremiseGateTest(unittest.TestCase):
@@ -148,6 +148,39 @@ class HumanGoldTest(unittest.TestCase):
                       [{"id": 0, "gold": "action"}])  # cherry-picked overlap
         self.assertEqual((r["shared"], r["a_only"], r["b_only"]), (1, 99, 0))
         self.assertIsNone(r["cohens_kappa"])
+
+    def test_score_refuses_minted_gold(self):
+        # docs/125: one judgment duplicated claimed n=100, P/R 1.0.
+        q = [{"id": 1, "predicted": "action"}]
+        g = [{"id": 1, "gold": "action"}]
+        with self.assertRaises(ValueError):
+            score(q, g * 100)
+        with self.assertRaises(ValueError):  # queue dup, last-wins
+            score([{"id": 1, "predicted": "none"}] + q, g)
+        with self.assertRaises(ValueError):  # invalid gold label
+            score(q, [{"id": 1, "gold": "Action"}])
+        with self.assertRaises(ValueError):  # invalid prediction
+            score([{"id": 1, "predicted": "ACTION"}], g)
+        with self.assertRaises(ValueError):  # gold not in queue
+            score([], g)
+        with self.assertRaises(ValueError):  # bool id is not id 1
+            score(q, [{"id": True, "gold": "action"}])
+        self.assertEqual(score(q, g)["n_gold"], 1)
+
+    def test_blind_and_export_refuse_duplicates(self):
+        with self.assertRaises(ValueError):
+            blind_queue([{"id": 1, "line": "a"},
+                         {"id": 1, "line": "a"}], set())
+        # True is not a valid id; it must not silently hide id 1.
+        with self.assertRaises(ValueError):
+            blind_queue([{"id": 1, "line": "a"}], {True})
+        with self.assertRaises(ValueError):
+            export_rows([{"id": 1, "line": "x", "gold": "bogus"}])
+        with self.assertRaises(ValueError):
+            export_rows([{"id": 1, "line": "x", "gold": "action"}] * 2)
+        # Mixed str/int ids: agreement must not crash on sort.
+        a = [{"id": 1, "gold": "action"}, {"id": "b", "gold": "none"}]
+        self.assertEqual(agreement(a, list(a))["agreement"], 1.0)
 
 
 if __name__ == "__main__":

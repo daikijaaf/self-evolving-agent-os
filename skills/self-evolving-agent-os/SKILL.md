@@ -731,3 +731,14 @@ identity, finite non-bool guards, None is not evidence (0 is),
 invalid score is a recorded gate failure, external waits park
 under respelling. Synonym evidence kinds unmapped, undecided;
 proof 31 held; Update, not Evolution.
+
+## Human-gold score integrity (v1.128, docs/125)
+agreement was hardened (docs/108) but score/blind/export still
+minted evidence: one gold row x100 claimed n=100 P/R 1.0,
+duplicate queue ids flipped predictions last-wins, invalid
+labels became silent fp/fn, export laundered bogus kinds, a
+missing queue id fabricated recall 0.0, True collided with
+id 1, mixed ids crashed agreement. Now typed id identity
+(str/int, bool refused) and duplicate/label/join refusals
+everywhere. Provenance still caller-asserted, undecided;
+proof 31 held; Update, not Evolution.
