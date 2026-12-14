@@ -821,3 +821,13 @@ rewrite recorded corrections to 0. Counts are now non-bool
 ints with corrections<=events, zero events is unmeasured,
 REGISTER is read-only, duplicate gate claims are refused.
 Degree 81 and proof 31 held; Update, not Evolution.
+
+## Auth-gate integrity (v1.137, docs/134)
+An auth control never silently disables itself: window=-1/NaN
+made every recorded bearer failure expire instantly so the
+rate limit never engaged, and now=NaN/inf cleared an engaged
+lockout. AuthGate config is validated at construction (finite
+window/session_ttl > 0, max_failures non-bool int >= 1, string
+token >= 16 chars); degenerate per-request now/header return
+False, never authenticate and never crash. Vessel 90 and
+proof 31 held; Update, not Evolution.

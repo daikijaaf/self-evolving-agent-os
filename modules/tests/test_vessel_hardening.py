@@ -111,6 +111,36 @@ class AuthTests(unittest.TestCase):
         self.assertFalse(gate.check_bearer(
             "Bearer token-0123456789abcdef", source="1.2.3.4", now=4))
 
+    def test_degenerate_config_fails_closed(self):
+        tok = "token-0123456789abcdef"
+        for kw in ({"window": -1}, {"window": 0},
+                   {"window": float("nan")}, {"window": float("inf")},
+                   {"session_ttl": float("inf")},
+                   {"session_ttl": float("nan")},
+                   {"session_ttl": -5}, {"max_failures": 0},
+                   {"max_failures": True}, {"max_failures": 2.5}):
+            with self.assertRaises(ValueError, msg=str(kw)):
+                AuthGate(tok, **kw)
+        for bad in (1234567890123456, b"x" * 20, "short"):
+            with self.assertRaises(ValueError):
+                AuthGate(bad)
+
+    def test_degenerate_now_and_header_never_authenticate(self):
+        tok = "token-0123456789abcdef"
+        gate = AuthGate(tok, max_failures=3)
+        for i in range(3):
+            gate.check_bearer("Bearer wrong", source="s", now=i)
+        for bad_now in (float("nan"), float("inf"), "4", True):
+            self.assertFalse(gate.check_bearer(
+                "Bearer " + tok, source="s", now=bad_now))
+        self.assertFalse(gate.check_bearer(123, now=0))
+        self.assertFalse(gate.check_bearer(
+            ("Bearer " + tok).encode(), now=0))
+        s = gate.issue_session(now=0)
+        self.assertFalse(gate.check_session(s, now=float("nan")))
+        with self.assertRaises(ValueError):
+            gate.issue_session(now=float("inf"))
+
 
 class SigningTests(unittest.TestCase):
     def test_ed25519_rfc8032_vector(self):

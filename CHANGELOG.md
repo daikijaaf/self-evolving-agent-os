@@ -1,3 +1,14 @@
+## 1.137.0
+- Auth-gate integrity (docs/134): window=-1 or NaN silently
+  disabled the bearer rate limit (15 wrong attempts, then the
+  correct token accepted); now=NaN/inf cleared an engaged
+  lockout; session_ttl=inf/NaN crashed issue_session at first
+  use; non-string token/header crashed. Config now validated
+  at construction (finite window/ttl > 0, max_failures int
+  >= 1, string token), degenerate now/header never
+  authenticate. Degrees held soul 81 / vessel 90 / proof 31;
+  Update, not Evolution.
+
 ## 1.136.0
 - Soul-evolution proxy integrity (docs/133): compliance_proxy
   returned 1.1 for negative corrections, -1.0 for corrections

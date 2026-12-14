@@ -35,6 +35,7 @@ Stdlib only. Each piece states its honest limit inline:
 from __future__ import annotations
 
 import hashlib
+import math
 import hmac
 import json
 import os
@@ -337,8 +338,22 @@ class AuthGate:
 
     def __init__(self, token: str, session_ttl: float = 3600,
                  max_failures: int = 10, window: float = 300):
-        if not token or len(token) < 16:
+        if not isinstance(token, str) or len(token) < 16:
             raise ValueError("token must be at least 16 characters")
+        # Degenerate config must fail closed at construction, never
+        # silently disable a control: window<=0 or NaN made every
+        # recorded failure expire instantly, so the rate limit never
+        # engaged; session_ttl=inf/NaN crashed issue_session.
+        for name, val in (("session_ttl", session_ttl),
+                          ("window", window)):
+            if (isinstance(val, bool)
+                    or not isinstance(val, (int, float))
+                    or not math.isfinite(val) or val <= 0):
+                raise ValueError(f"{name} must be finite and > 0")
+        if (isinstance(max_failures, bool)
+                or not isinstance(max_failures, int)
+                or max_failures < 1):
+            raise ValueError("max_failures must be an int >= 1")
         self._token = token
         self._key = hashlib.sha256(token.encode()).digest()
         self.session_ttl = session_ttl
@@ -348,13 +363,17 @@ class AuthGate:
 
     def check_bearer(self, header_value, source="?", now=None) -> bool:
         now = time.time() if now is None else now
+        if (isinstance(now, bool)
+                or not isinstance(now, (int, float))
+                or not math.isfinite(now)):
+            return False  # NaN/inf now cleared the failure window
         fails = [t for t in self._failures.get(source, [])
                  if now - t < self.window]
         self._failures[source] = fails
         if len(fails) >= self.max_failures:
             return False
         presented = ""
-        if header_value:
+        if isinstance(header_value, str) and header_value:
             presented = (header_value[7:] if header_value.startswith("Bearer ")
                          else header_value)
         ok = bool(presented) and hmac.compare_digest(presented, self._token)
@@ -363,18 +382,28 @@ class AuthGate:
         return ok
 
     def issue_session(self, now=None) -> str:
-        now = int(time.time() if now is None else now)
+        raw = time.time() if now is None else now
+        if (isinstance(raw, bool)
+                or not isinstance(raw, (int, float))
+                or not math.isfinite(raw)):
+            raise ValueError("now must be finite")
+        now = int(raw)
         payload = f"{now + int(self.session_ttl)}"
         sig = _sign(self._key, payload.encode())
         return f"{payload}.{sig}"
 
     def check_session(self, session, now=None) -> bool:
         now = time.time() if now is None else now
+        if (isinstance(now, bool)
+                or not isinstance(now, (int, float))
+                or not math.isfinite(now)):
+            return False
         try:
             payload, sig = session.rsplit(".", 1)
             if not hmac.compare_digest(sig, _sign(self._key, payload.encode())):
                 return False
-            return float(payload) > now
+            expiry = float(payload)
+            return math.isfinite(expiry) and expiry > now
         except (ValueError, AttributeError):
             return False
 
