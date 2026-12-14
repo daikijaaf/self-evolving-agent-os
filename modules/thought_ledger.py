@@ -13,7 +13,7 @@ mark as such.
     print(led.stats(), led.verify_chain())
 """
 from __future__ import annotations
-import hashlib, hmac, os, sqlite3
+import hashlib, hmac, math, os, sqlite3
 from datetime import datetime, timezone
 
 TYPES = ("premise", "option", "evidence", "counterargument", "decision", "uncertainty")
@@ -23,6 +23,47 @@ OUTCOME_DELTA = {"correct": 0.10, "corrected": -0.15, "overturned": -0.25}
 
 def _now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def _canon_source(source):
+    # Identity is canonical: "Human" must hit the owner gate and
+    # " Supervisor " must get supervisor trust/rank, not auto.
+    if not isinstance(source, str):
+        raise ValueError(f"source must be one of {tuple(RANK)}")
+    s = source.strip().casefold()
+    if s in ("owner", "manual"):
+        s = "human"
+    if s not in RANK:
+        raise ValueError(f"source must be one of {tuple(RANK)}")
+    return s
+
+
+def _confidence(value):
+    # A failed measurement must not become a weight: NaN stored as
+    # NULL poisoned stats, inf/2/-1 produced weights outside [0,1].
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value) or not 0.0 <= value <= 1.0:
+        raise ValueError("confidence must be a finite number in [0,1]")
+    return float(value)
+
+
+def _thought_id(value):
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("thought_id must be an int")
+    return value
+
+
+def _hash(prev_hash, ts, thought_type, text, source, confidence, synthetic):
+    # Bind the immutable fields: confidence/synthetic tampering was
+    # invisible to verify_chain. Weight is excluded (outcomes move it).
+    return hashlib.sha256(
+        f"{prev_hash}|{ts}|{thought_type}|{text}|{source}"
+        f"|{confidence!r}|{int(synthetic)}".encode()).hexdigest()
+
+
+def _legacy_hash(prev_hash, ts, thought_type, text, source):
+    return hashlib.sha256(
+        f"{prev_hash}|{ts}|{thought_type}|{text}|{source}".encode()).hexdigest()
 
 
 class ThoughtLedger:
@@ -47,18 +88,26 @@ class ThoughtLedger:
         """)
 
     def _gate(self, source):
-        if source in ("human", "owner", "manual") and not self._owner_ok:
+        if source == "human" and not self._owner_ok:
             raise PermissionError(
                 "human source requires authenticated owner_token")
     def add(self, thought_type, text, source="auto", confidence=0.7, synthetic=False):
+        source = _canon_source(source)
         self._gate(source)
-        if thought_type not in TYPES:
+        if not isinstance(thought_type, str) \
+                or thought_type.strip().casefold() not in TYPES:
             raise ValueError(f"type must be one of {TYPES}")
+        thought_type = thought_type.strip().casefold()
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("text must be a non-empty string")
+        confidence = _confidence(confidence)
+        if not isinstance(synthetic, bool):
+            raise ValueError("synthetic must be a bool")
         prev = self.db.execute(
             "SELECT hash FROM thoughts ORDER BY id DESC LIMIT 1").fetchone()
         prev_hash = prev["hash"] if prev else "genesis"
         ts = _now()
-        h = hashlib.sha256(f"{prev_hash}|{ts}|{thought_type}|{text}|{source}".encode()).hexdigest()
+        h = _hash(prev_hash, ts, thought_type, text, source, confidence, synthetic)
         trust = {"human": 1.0, "supervisor": 0.8}.get(source, 0.6)
         cur = self.db.execute(
             "INSERT INTO thoughts(ts,type,text,source,confidence,weight,prev_hash,hash,synthetic)"
@@ -69,7 +118,17 @@ class ThoughtLedger:
         return cur.lastrowid
 
     def label(self, thought_id, label, source="auto", confidence=0.7):
+        thought_id = _thought_id(thought_id)
+        source = _canon_source(source)
         self._gate(source)
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("label must be a non-empty string")
+        # One source one vote: respelled labels are the same vote.
+        label = label.strip().casefold()
+        confidence = _confidence(confidence)
+        if self.db.execute("SELECT 1 FROM thoughts WHERE id=?",
+                           (thought_id,)).fetchone() is None:
+            raise KeyError(thought_id)
         weight = confidence * (10.0 if source == "human" else 1.0)
         self.db.execute("INSERT OR IGNORE INTO labels VALUES(?,?,?,?)",
                         (thought_id, label, source, weight))
@@ -89,29 +148,52 @@ class ThoughtLedger:
         return {k: {"source": v[1], "weight": v[2]} for k, v in best.items()}
 
     def outcome(self, thought_id, outcome, detail=""):
-        if outcome not in OUTCOME_DELTA:
+        thought_id = _thought_id(thought_id)
+        if not isinstance(outcome, str) \
+                or outcome.strip().casefold() not in OUTCOME_DELTA:
             raise ValueError(f"outcome must be one of {tuple(OUTCOME_DELTA)}")
+        outcome = outcome.strip().casefold()
+        if not isinstance(detail, str):
+            raise ValueError("detail must be a string")
+        detail = detail.strip()
         row = self.db.execute("SELECT weight, synthetic FROM thoughts WHERE id=?",
                               (thought_id,)).fetchone()
         if row is None:
             raise KeyError(thought_id)
+        # Identical replay is a retry, not new evidence: recording it
+        # again moved weight every time (5 replays: 0.3 -> 0.8).
+        if self.db.execute(
+                "SELECT 1 FROM outcomes WHERE thought_id=? AND outcome=?"
+                " AND detail=?", (thought_id, outcome, detail)).fetchone():
+            return False
         self.db.execute("INSERT INTO outcomes VALUES(?,?,?,?)",
                         (thought_id, outcome, detail, _now()))
         if not row["synthetic"]:  # synthetic never moves operational weight
             new = max(0.0, min(1.0, row["weight"] + OUTCOME_DELTA[outcome]))
             self.db.execute("UPDATE thoughts SET weight=? WHERE id=?", (new, thought_id))
         self.db.commit()
+        return True
 
     def weight(self, thought_id):
+        thought_id = _thought_id(thought_id)
         r = self.db.execute("SELECT weight FROM thoughts WHERE id=?", (thought_id,)).fetchone()
         return r["weight"] if r else None
 
     def verify_chain(self):
         prev = "genesis"
         for r in self.db.execute("SELECT * FROM thoughts ORDER BY id"):
-            h = hashlib.sha256(
-                f"{prev}|{r['ts']}|{r['type']}|{r['text']}|{r['source']}".encode()).hexdigest()
-            if h != r["hash"] or r["prev_hash"] != prev:
+            h = _hash(prev, r["ts"], r["type"], r["text"], r["source"],
+                      r["confidence"], r["synthetic"])
+            # Rows written before confidence/synthetic were bound keep
+            # verifying under the legacy formula; they cannot be bound
+            # retroactively without trusting current values. New rows
+            # are bound: their stored hash matches neither formula
+            # after tampering.
+            if h != r["hash"] and _legacy_hash(
+                    prev, r["ts"], r["type"], r["text"], r["source"]) != r["hash"]:
+                return {"ok": False, "broken_at": r["id"]}
+            h = r["hash"]
+            if r["prev_hash"] != prev:
                 return {"ok": False, "broken_at": r["id"]}
             prev = h
         return {"ok": True}

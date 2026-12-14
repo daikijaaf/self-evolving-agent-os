@@ -1,3 +1,18 @@
+## 1.120.0
+- Thought ledger integrity (docs/117): the labeled-thought ledger
+  manufactured evidence from invalid shapes, measured:
+  confidence=NaN stored weight NULL and poisoned stats, inf/2/-1
+  gave weights inf/1.2/-0.6; outcome replay x5 moved weight
+  0.3 to 0.8; orphan labels, respelled labels as separate votes,
+  label confidence=inf, blank text/label all accepted; tampering
+  confidence/weight/synthetic still verified ok; source="Human"
+  bypassed the owner gate. Now confidence finite in [0,1],
+  source/type/label/outcome canonicalize, identical outcome
+  replay is a no-op, chain binds confidence+synthetic (legacy
+  rows verify under the old formula). Detail-respelling and
+  unchained label rows undecided. Degrees held soul 81 /
+  vessel 90 / proof 31. Update, not Evolution.
+
 ## 1.119.0
 - Premise gate integrity (docs/116): the standalone premise
   tripwire downgraded its strongest verdict on a typo, measured:

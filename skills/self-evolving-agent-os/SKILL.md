@@ -645,3 +645,14 @@ closed to "reject", malformed config raises at construction,
 matching normalizes NFKC/format chars, phrase whitespace is
 \s+. Paraphrase evades, undecided; proof 31 held; Update, not
 Evolution.
+
+## Thought ledger integrity (v1.120, docs/117)
+confidence=NaN poisoned stats (weight NULL), inf/2/-1 gave weights
+outside [0,1], outcome replay x5 moved weight 0.3 to 0.8, orphan
+and respelled labels broke one-source-one-vote, confidence/
+synthetic tampering verified ok, source="Human" bypassed the
+owner gate. Now confidence is finite non-bool in [0,1], identity
+canonicalizes strip+casefold, identical outcome replay is a
+no-op, the chain binds confidence+synthetic (legacy rows verify
+under the old formula). Detail-respelling evades, undecided;
+proof 31 held; Update, not Evolution.
