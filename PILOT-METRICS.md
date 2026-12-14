@@ -1422,3 +1422,41 @@ different-family LLM participants are pluggable but unexercised.
   (heuristic baseline, not a trained model).
 - Audit entries: 1299. Corrections logged: 15.
 - Aggregates only; no names, content, or identifiers.
+
+## Media ingest aggregate (2026-12-15 00:29 JST)
+
+- Media collection run: 20 items collected with a verified
+  source URL, 11 added after URL/hash deduplication
+  (9 duplicates skipped); 1089 items stored privately in total.
+  Item text and URLs are not published; counts only.
+- Added by source: TikTok 7, Yahoo! News Japan 4, X 0
+  (X returned HTTP 403 access denied; no bypass attempted).
+- Cumulative by source: TikTok 757, Yahoo! News Japan 332, X 0.
+- Cumulative by kind: none 610, watchlist 217, risk 98,
+  action 75, question 67, decision 20, commitment 2.
+- Topics span 1013 categories (largest: idol-dance 9,
+  hollywood-action-edit 6, entertainment-family 5,
+  commerce-shopping 4, food-asmr 4).
+- Verification note: TikTok items without a visible canonical
+  URL (5) or a verbatim-verifiable caption (1) were skipped,
+  with no login and no scroll; Yahoo items were browser
+  same-link headline/URL pairs (top topics 8, access ranking 5).
+- Labels are single-pass machine labels, unmeasured against
+  human gold; counts are accumulation evidence, not accuracy.
+  Detached accumulation under the constants rule; not counted
+  as phase progress.
+
+## Hourly cycle aggregate (2026-12-15 00:29 JST)
+
+- Register items: 161 total, 153 open, 8 done.
+- By kind: question 77, action 48, decision 24, risk 6, gap 6.
+- Decision queue: 84 (average age 5.5 days; 82 age-unmeasured).
+- Needs confirmation: 74. Stale 7d: 0. Blocked: 0. Conflicts open: 0.
+- This cycle: 0 new items ingested from chat/mail previews,
+  0 items closed, 1 proxy decision recorded; no external
+  sends, no spending decisions proxied.
+- Auto-labels added this cycle: 0;
+  escalated high-risk: 0 new; top predicted risk 0.6994
+  (heuristic baseline, not a trained model).
+- Audit entries: 1308. Corrections logged: 15.
+- Aggregates only; no names, content, or identifiers.
