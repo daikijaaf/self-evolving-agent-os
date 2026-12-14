@@ -633,3 +633,15 @@ identifiable. Now invalid shapes take the safest verdict
 (owner/frozen/demoted/blocked/park/unidentifiable), kind
 canonicalizes strip+casefold. Alias kinds evade, undecided;
 proof 31 held; Update, not Evolution.
+
+## Premise gate integrity (v1.119, docs/116)
+severity "Reject" (and "REJECT", " reject ", "block", "", None,
+True) downgraded a reject premise to "flag" and assert_passes
+let "wire the money" through; blank phrases rejected every text,
+a bare string phrase matched per character, and newline/NBSP/
+zero-width/fullwidth spellings evaded literal matching. Now
+severity canonicalizes strip+casefold with unknown failing
+closed to "reject", malformed config raises at construction,
+matching normalizes NFKC/format chars, phrase whitespace is
+\s+. Paraphrase evades, undecided; proof 31 held; Update, not
+Evolution.

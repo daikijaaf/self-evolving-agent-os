@@ -1,3 +1,17 @@
+## 1.119.0
+- Premise gate integrity (docs/116): the standalone premise
+  tripwire downgraded its strongest verdict on a typo, measured:
+  severity "Reject"/"REJECT"/" reject "/"block"/""/None/True all
+  returned "flag" on a hit and assert_passes did not raise;
+  blank phrases rejected every text, non-string phrases crashed
+  at check time, a bare string phrase matched per character;
+  "wire\tthe\nmoney", NBSP, zero-width and fullwidth spellings
+  passed. Now severity canonicalizes and unknown fails closed to
+  "reject", malformed config raises at construction, matching
+  normalizes NFKC/format chars with phrase whitespace as \s+.
+  Paraphrase still evades, undecided. Degrees held soul 81 /
+  vessel 90 / proof 31. Update, not Evolution.
+
 ## 1.118.0
 - Opinion gate integrity (docs/115): the gates scoping autonomy
   inverted on unmeasured input, measured: autonomy_scope(NaN,
