@@ -831,3 +831,15 @@ window/session_ttl > 0, max_failures non-bool int >= 1, string
 token >= 16 chars); degenerate per-request now/header return
 False, never authenticate and never crash. Vessel 90 and
 proof 31 held; Update, not Evolution.
+
+## Observer registry integrity (v1.138, docs/135)
+Independence is a registry fact, not a mutable global: flipping
+metacognition independent to True moved self-only coverage
+0.0 -> 1.0, and a fake independent observer did the same.
+OBSERVERS/PREMISE_FATES are read-only (MappingProxyType, tuple
+fields); coverage/observe/dialogue_gate/vocabulary_gaps raise
+on bare-string, non-dict, unknown-observer, blank-target,
+untimed, or bool-value shapes; classify_layer non-bool
+disappeared reads undecided. String observed values stay
+legitimate. Observer field effect unmeasured; soul 81 /
+vessel 90 / proof 31 held; Update, not Evolution.

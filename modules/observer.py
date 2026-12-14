@@ -24,6 +24,7 @@ mechanism, not proof.
 from __future__ import annotations
 
 import math
+from types import MappingProxyType
 
 PROOF = 0.31
 
@@ -38,57 +39,56 @@ def _finite_number(x):
     return (isinstance(x, (int, float))
             and not isinstance(x, bool) and math.isfinite(x))
 
-OBSERVERS = {
-    "metacognition": {
+OBSERVERS = MappingProxyType({
+    "metacognition": MappingProxyType({
         "role": "seeing eye; questions ego before any claim",
         "wraps": "modules.mind_rebuild.self_dialogue",
         "resolution": "claim-level gates",
-        "languages": ["en", "ja"],
+        "languages": ("en", "ja"),
         "lag_seconds": 0,  # same cycle, but sees stated not lived state
-        "blind_spots": ["own-family reasoning", "unstated premises",
-                        "vocabulary gaps"],
-        "family": "self", "independent": False},
-    "supervisor": {
+        "blind_spots": ("own-family reasoning", "unstated premises", "vocabulary gaps"),
+        "family": "self", "independent": False}),
+    "supervisor": MappingProxyType({
         "role": "third-person objective review of executor",
         "wraps": "supervisor cycle procedure (docs/91)",
         "resolution": "cycle-level truth/form",
-        "languages": ["en", "ja"],
+        "languages": ("en", "ja"),
         "lag_seconds": 3600,
-        "blind_spots": ["same model family", "register-only view"],
-        "family": "self", "independent": False},
-    "premise_gate": {
+        "blind_spots": ("same model family", "register-only view"),
+        "family": "self", "independent": False}),
+    "premise_gate": MappingProxyType({
         "role": "keyword tripwire against premise violations",
         "wraps": "modules.premise_gate",
         "resolution": "text patterns only",
-        "languages": ["en", "ja"],
+        "languages": ("en", "ja"),
         "lag_seconds": 0,
-        "blind_spots": ["paraphrase (blind 27/80)", "semantics"],
-        "family": "rule", "independent": True},
-    "owner": {
+        "blind_spots": ("paraphrase (blind 27/80)", "semantics"),
+        "family": "rule", "independent": True}),
+    "owner": MappingProxyType({
         "role": "correction always wins; human gold labels",
         "wraps": "owner correction / gold60",
         "resolution": "judgment-level",
-        "languages": ["ja", "en"],
+        "languages": ("ja", "en"),
         "lag_seconds": None,  # unbounded; owner time is a cost
-        "blind_spots": ["availability", "own past state"],
-        "family": "human", "independent": True},
-    "external_ai": {
+        "blind_spots": ("availability", "own past state"),
+        "family": "human", "independent": True}),
+    "external_ai": MappingProxyType({
         "role": "different-family opinion and blind sets",
         "wraps": "competition loop",
         "resolution": "design/claim-level",
-        "languages": ["en"],
+        "languages": ("en",),
         "lag_seconds": None,
-        "blind_spots": ["no lived operation", "correlated LLM error"],
-        "family": "external", "independent": True},
-    "future_self": {
+        "blind_spots": ("no lived operation", "correlated LLM error"),
+        "family": "external", "independent": True}),
+    "future_self": MappingProxyType({
         "role": "backtest: past claims scored against outcomes",
         "wraps": "holdout/backtest discipline",
         "resolution": "outcome-level",
-        "languages": ["en", "ja"],
+        "languages": ("en", "ja"),
         "lag_seconds": None,  # outcome delay; resolvable 0/100 so far
-        "blind_spots": ["hindsight", "survivor records"],
-        "family": "self", "independent": False},
-}
+        "blind_spots": ("hindsight", "survivor records"),
+        "family": "self", "independent": False}),
+})
 
 
 def observe(target, observer, observed_at, state_at=None,
@@ -97,8 +97,15 @@ def observe(target, observer, observed_at, state_at=None,
     value None stays None, never 0, never claimed. Lag = how far
     in the past the seen state is. Observation changes the target:
     effect flagged, estimate required or explicitly unmeasured."""
-    if observer not in OBSERVERS:
-        raise ValueError(f"unknown observer: {observer}")
+    if not isinstance(observer, str) or observer not in OBSERVERS:
+        raise ValueError(f"unknown observer: {observer!r}")
+    if not (isinstance(target, str) and target.strip()):
+        raise ValueError("observation target must be named")
+    if isinstance(value, bool):
+        raise ValueError("bool is not an observed value; "
+                         "record the measured state")
+    if not isinstance(evidence, str):
+        raise ValueError("evidence must be text")
     if value is not None and not (isinstance(evidence, str)
                                   and evidence.strip()):
         raise ValueError("observed value requires evidence")
@@ -109,11 +116,13 @@ def observe(target, observer, observed_at, state_at=None,
             and not _finite_number(effect_estimate)):
         raise ValueError("effect estimate must be a finite "
                          "number or None (unmeasured)")
-    for ts in (observed_at, state_at):
-        if ts is not None and not _finite_number(ts):
-            raise ValueError("timestamps must be finite numbers")
+    if not _finite_number(observed_at):
+        raise ValueError("observed_at must be a finite number; "
+                         "an untimed claim is unmeasured")
+    if state_at is not None and not _finite_number(state_at):
+        raise ValueError("timestamps must be finite numbers")
     lag = None
-    if state_at is not None and observed_at is not None:
+    if state_at is not None:
         lag = observed_at - state_at
         if lag < 0:
             raise ValueError("observer cannot see future state")
@@ -138,6 +147,8 @@ def observe(target, observer, observed_at, state_at=None,
 def unobserved(target):
     """The unobserved state: by definition nobody saw it. It is
     unmeasured, not zero, not normal, not claimable."""
+    if not (isinstance(target, str) and target.strip()):
+        raise ValueError("unobserved target must be named")
     return {"target": target, "status": "unmeasured",
             "value": None, "claim_allowed": False,
             "rule": "unobserved != 0; proof requires observation"}
@@ -150,6 +161,10 @@ def dialogue_gate(claim, evidence="", premise_fate=None,
     """Self-communication gate, consolidated: wraps
     mind_rebuild.self_dialogue (single implementation) and adds
     observer coverage. Missing evidence = hypothesis only."""
+    if (isinstance(observers, (str, bytes))
+            or not isinstance(observers, (list, tuple))):
+        raise ValueError("observers must be a list/tuple of "
+                         "observer names, not a bare string")
     from modules.mind_rebuild import self_dialogue
     base = self_dialogue(claim, evidence, premise_fate,
                          counterargument, credibility,
@@ -170,13 +185,26 @@ def coverage(items):
     independent observer. Same-family observers are correlated:
     N self-family observers count as one correlated vote, never
     as N independent confirmations."""
+    if isinstance(items, (str, bytes)) or not isinstance(
+            items, (list, tuple)):
+        raise ValueError("coverage items must be a list/tuple "
+                         "of dicts")
     if not items:
         return {"items": 0, "independent_covered": 0,
                 "fraction": None, "status": "unmeasured"}
     covered = 0
     for it in items:
-        obs = [OBSERVERS[o] for o in it.get("observers", [])
-               if o in OBSERVERS]
+        if not isinstance(it, dict):
+            raise ValueError("coverage item must be a dict")
+        names = it.get("observers", [])
+        if (isinstance(names, (str, bytes))
+                or not isinstance(names, (list, tuple))):
+            raise ValueError("item observers must be a "
+                             "list/tuple of names")
+        for o in names:
+            if not isinstance(o, str) or o not in OBSERVERS:
+                raise ValueError(f"unknown observer: {o!r}")
+        obs = [OBSERVERS[o] for o in names]
         families = {o["family"] for o in obs if o["independent"]}
         if families:
             covered += 1
@@ -190,7 +218,9 @@ def coverage(items):
 # regime-persistence test; undecided is a valid result.
 def classify_layer(name, regimes_survived=0, regimes_total=0,
                    disappeared_with_regime=False):
-    if (not isinstance(regimes_total, int)
+    if (not (isinstance(name, str) and name.strip())
+            or not isinstance(disappeared_with_regime, bool)
+            or not isinstance(regimes_total, int)
             or isinstance(regimes_total, bool)
             or not isinstance(regimes_survived, int)
             or isinstance(regimes_survived, bool)
@@ -223,8 +253,8 @@ def layer_map(resolution="coarse"):
                  "identity", "culture", "institution", "regime",
                  "surface-unit"],
     }
-    if resolution not in cuts:
-        raise ValueError(f"unknown resolution: {resolution}")
+    if not isinstance(resolution, str) or resolution not in cuts:
+        raise ValueError(f"unknown resolution: {resolution!r}")
     return {"resolution": resolution, "cuts": cuts[resolution],
             "layers_are": "cut surfaces, not real strata",
             "map_changes_terrain": True}
@@ -233,6 +263,13 @@ def layer_map(resolution="coarse"):
 def vocabulary_gaps(needed_terms, known_terms):
     """Language bounds the inner observer: no word = invisible.
     Register gaps instead of pretending to see."""
+    for terms in (needed_terms, known_terms):
+        if (isinstance(terms, (str, bytes))
+                or not isinstance(terms, (list, tuple, set))
+                or any(not (isinstance(t, str) and t.strip())
+                       for t in terms)):
+            raise ValueError("terms must be a list/tuple/set "
+                             "of non-blank strings")
     gaps = sorted(set(needed_terms) - set(known_terms))
     return {"gaps": gaps, "invisible_count": len(gaps),
             "rule": "no word = invisible to inner observer; "
@@ -280,7 +317,7 @@ def degrees():
                     "weakened"}
 
 
-PREMISE_FATES = {
+PREMISE_FATES = MappingProxyType({
     "observer improves decisions": "undecided (field unmeasured)",
     "more observers is better": "fallen (correlated family, cost)",
     "quantum analogy transfers literally": "fallen (analogy only)",
@@ -293,4 +330,4 @@ PREMISE_FATES = {
         "definition)",
     "omniscience is arrival point": "fallen (direction name; "
         "docs/88 asymptote)",
-}
+})

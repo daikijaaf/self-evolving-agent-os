@@ -1,3 +1,15 @@
+## 1.138.0
+- Observer registry integrity (docs/135): the mutable OBSERVERS
+  registry let self-observation flip to independent (coverage
+  0.0 -> 1.0) or a fake independent observer be added;
+  coverage crashed on bare-string/non-dict items, silently
+  dropped unknown observer names, and read bare-string
+  observers per character; disappeared_with_regime="no" read
+  surface; observe allowed blank target, untimed claim, bool
+  value. Registry and PREMISE_FATES are now read-only, shapes
+  raise or read undecided, normal shapes unchanged. Degrees
+  held soul 81 / vessel 90 / proof 31; Update, not Evolution.
+
 ## 1.137.0
 - Auth-gate integrity (docs/134): window=-1 or NaN silently
   disabled the bearer rate limit (15 wrong attempts, then the

@@ -132,5 +132,45 @@ class TestObserver(unittest.TestCase):
         self.assertEqual(classify_layer("x", -1, 3)["class"],
                          "undecided")
 
+    def test_registry_and_shapes_not_claimed(self):
+        # docs/135: mutable registry let self-observation flip
+        # to independent (coverage 0.0 -> 1.0) or a fake
+        # independent observer be added.
+        with self.assertRaises(TypeError):
+            OBSERVERS["metacognition"]["independent"] = True
+        with self.assertRaises(TypeError):
+            OBSERVERS["fake"] = {"family": "x",
+                                  "independent": True}
+        with self.assertRaises(TypeError):
+            PREMISE_FATES["x"] = "survived"
+        self.assertEqual(coverage(
+            [{"observers": ["metacognition"]}])["fraction"], 0.0)
+        for fn in (
+                lambda: observe("t", "owner", 100, value=True,
+                                evidence="e"),
+                lambda: observe("", "owner", 100, value=1,
+                                evidence="e"),
+                lambda: observe("t", "owner", None, value=1,
+                                evidence="e"),
+                lambda: observe("t", ["owner"], 100),
+                lambda: coverage("abc"),
+                lambda: coverage([42]),
+                lambda: coverage([{"observers": "owner"}]),
+                lambda: coverage([{"observers": ["ownerr"]}]),
+                lambda: vocabulary_gaps("abc", ["a"]),
+                lambda: layer_map(["coarse"]),
+                lambda: dialogue_gate("c", observers="owner")):
+            with self.assertRaises(ValueError):
+                fn()
+        self.assertEqual(classify_layer(
+            "x", 3, 3, disappeared_with_regime="no")["class"],
+            "undecided")
+        # normal shapes unchanged
+        self.assertEqual(coverage(
+            [{"observers": ["owner"]}])["fraction"], 1.0)
+        self.assertTrue(observe(
+            "t", "owner", 100, 90, value="high",
+            evidence="e")["claim_allowed"])
+
 if __name__ == "__main__":
     unittest.main()
