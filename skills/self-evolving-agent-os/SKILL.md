@@ -781,3 +781,14 @@ never reads deduped success, cached None is a hit, failures are
 not cached; BudgetExceeded is a per-task error, not a run crash;
 batch/scheduler/guard shapes are positive ints. Proof 31 held;
 Update, not Evolution.
+
+## Vessel friction score integrity (v1.133, docs/130)
+A failed measurement never raises the vessel score: speedup
+NaN/inf scored 88 above the measured 86 (min(100, NaN) keeps
+100); vessel_score now refuses NaN/inf/bool/string/negative
+speedup, benchmark elapsed, and cost. _wave shapes are positive
+ints (inflight=0 deadlocked, n=-3 reported negative throughput),
+latency finite >= 0 (negative inflated throughput), rate_limit a
+positive int or None (NaN silently disabled the simulated limit
+while still labeling it simulated). Proof 31 held; Update, not
+Evolution.

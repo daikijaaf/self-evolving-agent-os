@@ -1,3 +1,14 @@
+## 1.133.0
+- Vessel friction score integrity (docs/130): speedup NaN/inf
+  scored 88, above the normal measured 86 (min(100, NaN) keeps
+  100), so a failed measurement raised the vessel score;
+  benchmark/cost NaN, negative, and bool shapes also scored;
+  _wave inflight=0 deadlocked, n=-3 reported negative
+  throughput, latency=-1 inflated throughput, rate_limit=NaN
+  silently disabled the simulated limit. Now finite non-bool
+  guards on every numeric entry point. Proof 31 held; Update,
+  not Evolution.
+
 ## 1.132.0
 - Parallel50 budget/dedupe integrity (docs/129): NaN cap/charge
   disabled the hard budget cap (later $999 charge passed),
