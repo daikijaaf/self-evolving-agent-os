@@ -106,3 +106,38 @@ class ChainAdversarialTest(unittest.TestCase):
         r = schedule(default_chain())
         self.assertFalse(any(o["action"] == "defer_budget"
                              for o in r["order"]))
+
+class ChainOwnerBoundaryIntegrityTest(unittest.TestCase):
+    """docs/120: separator/format/fullwidth respelling evaded owner stop."""
+    def test_owner_kind_separator_and_format_variants(self):
+        for kind in ("external sending", "external-sending",
+                     "external_sending\u200b", "ｓｐｅｎｄｉｎｇ",
+                     "people/contract", " People - Contract "):
+            r = schedule([Step("x", kind=kind)])
+            self.assertEqual(r["order"][0]["action"], "owner_decision", kind)
+
+    def test_mutated_kind_revalidated_at_schedule(self):
+        s = Step("x"); s.kind = "external sending"
+        self.assertEqual(schedule([s])["order"][0]["action"],
+                         "owner_decision")
+        s = Step("x"); s.credibility = float("nan")
+        with self.assertRaises(ValueError):
+            schedule([s])
+
+    def test_invalid_shapes_raise(self):
+        for kw in (dict(impact=True), dict(impact="0.5"),
+                   dict(cost_minutes=True), dict(kind=None),
+                   dict(kind="  "), dict(depends_on="decision")):
+            with self.assertRaises(ValueError, msg=str(kw)):
+                Step("x", **kw)
+        for name in ("", "  ", None):
+            with self.assertRaises(ValueError):
+                Step(name)
+
+    def test_canonical_duplicate_and_dependency(self):
+        with self.assertRaises(ValueError):
+            schedule([Step("Decision"), Step("decision ")])
+        r = schedule([Step("pay", kind="spending"),
+                      Step("after", depends_on=("Pay",))])
+        actions = {o["step"]: o["action"] for o in r["order"]}
+        self.assertEqual(actions["after"], "blocked_owner")

@@ -1,3 +1,15 @@
+## 1.123.0
+- Chain owner-boundary integrity (docs/120): owner kinds respelled
+  six ways ("external sending", "external-sending", zero-width,
+  fullwidth, "people/contract") auto-ran instead of owner_decision;
+  bool numerics, blank names and bare-string depends_on were
+  accepted, canonical duplicates coexisted, mutated steps were
+  never revalidated. Now kind/name identity is canonical (NFKC,
+  format chars removed, casefold, separators folded), invalid
+  shapes raise, schedule() revalidates and resolves dependencies
+  canonically. Synonym kinds undecided. Degrees held soul 81 /
+  vessel 90 / proof 31. Update, not Evolution.
+
 ## 1.122.0
 - Intervention measurement integrity (docs/119): truthiness inverted
   the claim gates, measured: classify_evolution with every flag the

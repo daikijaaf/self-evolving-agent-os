@@ -10,8 +10,45 @@ forces decision-boundary check; owner-only decisions never auto-run.
 from __future__ import annotations
 from dataclasses import dataclass, field
 import math
+import re
+import unicodedata
 
 OWNER_ONLY = {"spending", "external_sending", "irreversible", "people_contract"}
+
+def _canonical(text):
+    # One identity for kinds and step names: NFKC (fullwidth folds),
+    # format characters (zero-width etc.) removed, casefolded.
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(c for c in text if unicodedata.category(c) != "Cf")
+    return text.casefold()
+
+def canonical_kind(kind):
+    """Owner-boundary kind identity (docs/120).
+
+    Separator spelling must not evade the owner stop: "external
+    sending", "external-sending" and "people/contract" are the same
+    kind as the underscore forms. Synonyms are NOT mapped: inventing
+    a vocabulary no caller agreed to would reopen alias evasion;
+    unknown kinds stay analysis-class, recorded undecided.
+    """
+    if not isinstance(kind, str):
+        raise ValueError(f"kind must be a string, got {type(kind).__name__}")
+    canon = re.sub(r"[\s\-/]+", "_", _canonical(kind).strip())
+    canon = re.sub(r"_+", "_", canon).strip("_")
+    if not canon:
+        raise ValueError("kind must not be blank")
+    return canon
+
+def canonical_name(name):
+    if not isinstance(name, str) or not _canonical(name).strip():
+        raise ValueError("step name must be a non-blank string")
+    return re.sub(r"\s+", " ", _canonical(name).strip())
+
+def _finite_number(value, field_name):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value):
+        raise ValueError(f"{field_name} must be a finite number, got {value!r}")
+    return float(value)
 
 @dataclass
 class Step:
@@ -25,13 +62,25 @@ class Step:
     depends_on: tuple = ()
 
     def __post_init__(self):
+        canonical_name(self.name)  # raises on blank/non-string
+        self.name = self.name.strip()
         for f in ("impact", "uncertainty", "risk", "credibility"):
-            v = getattr(self, f)
+            v = _finite_number(getattr(self, f), f)
             if not 0.0 <= v <= 1.0:
                 raise ValueError(f"{f} must be in [0,1], got {v}")
-        if not math.isfinite(self.cost_minutes) or self.cost_minutes < 0:
+            setattr(self, f, v)
+        self.cost_minutes = _finite_number(self.cost_minutes, "cost_minutes")
+        if self.cost_minutes < 0:
             raise ValueError("cost_minutes must be finite and >= 0")
-        self.kind = str(self.kind).strip().lower()
+        self.kind = canonical_kind(self.kind)
+        if isinstance(self.depends_on, str) or \
+                not isinstance(self.depends_on, (tuple, list)):
+            raise ValueError("depends_on must be a tuple/list of step names")
+        deps = []
+        for d in self.depends_on:
+            canonical_name(d)  # raises on blank/non-string
+            deps.append(d.strip())
+        self.depends_on = tuple(deps)
 
     def priority(self):
         # Low credibility raises evidence value; risk raises urgency of
@@ -42,11 +91,23 @@ class Step:
                 / max(1.0, self.cost_minutes) ** 0.5)
 
 def schedule(steps, time_budget_minutes=180.0):
-    if not math.isfinite(time_budget_minutes) or time_budget_minutes < 0:
+    time_budget_minutes = _finite_number(time_budget_minutes,
+                                         "time_budget_minutes")
+    if time_budget_minutes < 0:
         raise ValueError("time_budget_minutes must be finite and >= 0")
-    names = [s.name for s in steps]
-    if len(names) != len(set(names)):
+    steps = list(steps)
+    for s in steps:
+        s.__post_init__()  # re-validate: post-construction mutation
+        # must not respell a kind past the owner boundary
+    canon = [canonical_name(s.name) for s in steps]
+    if len(canon) != len(set(canon)):
         raise ValueError("duplicate step names")
+    # Dependency identity is canonical too: "Pay" depends on "pay",
+    # so an owner step's dependents stay blocked under respelling.
+    actual = {canonical_name(s.name): s.name for s in steps}
+    for s in steps:
+        s.depends_on = tuple(actual.get(canonical_name(d), d)
+                             for d in s.depends_on)
     by_name = {s.name: s for s in steps}
     done, order, skipped, deepened = set(), [], [], []
     blocked = set()  # dependents of owner decisions never auto-run

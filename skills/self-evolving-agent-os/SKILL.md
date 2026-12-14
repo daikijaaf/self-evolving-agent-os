@@ -676,3 +676,15 @@ unclassified/unmeasured/demoted, invalid task rows raise (blank or
 duplicate id, non-finite or negative duration/cost), deletion blocks
 on unmeasured delta/margin/sample/safety. Real owner-load and
 unknown-task advantage stay unmeasured; proof 31 held; Update.
+
+## Chain owner-boundary integrity (v1.123, docs/120)
+Owner kinds (spending, external_sending, irreversible,
+people_contract) respelled with spaces, hyphens, slashes,
+zero-width or fullwidth characters previously auto-ran in
+modules/chain.py. Kind and step-name identity is now canonical
+(NFKC, format chars removed, casefold, separator runs folded);
+bool/string numerics, blank names/kinds and bare-string
+depends_on raise; schedule() revalidates mutated steps, rejects
+canonical duplicates, and blocks owner dependents under
+respelled dependency names. Synonym kinds (e.g. "payment") are
+not mapped, undecided; proof 31 held; Update, not Evolution.
