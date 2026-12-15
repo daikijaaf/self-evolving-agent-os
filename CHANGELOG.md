@@ -1,3 +1,15 @@
+## 1.143.0
+- Language-tripwire integrity (docs/140): lang="JA"/fullwidth/
+  zero-width spellings and target="Business" switched negation
+  and register checks off (clean/no-negation); unknown lang
+  read clean, blank text claimed ("en", 0.3), mutable
+  NEGATION/TUNISIAN_MARKERS could be cleared, "whenever"
+  matched "never". Identity and text now canonicalize
+  NFKC+format-strip+casefold, blank is unmeasured ("und"),
+  unknown language takes safest verdict, registries read-only,
+  Latin cues need letter boundaries. Degrees held soul 81 /
+  vessel 90 / proof 31; Update, not Evolution.
+
 ## 1.142.0
 - Dimension-frame proof-cap integrity (docs/139): writing a
   DimensionReading(5.0, 5.0) directly into readings minted

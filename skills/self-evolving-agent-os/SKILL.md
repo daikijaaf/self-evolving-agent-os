@@ -879,3 +879,14 @@ COUPLINGS, NaN uncertainty reading calm, unanimous="no" all
 refuse now; one finite non-bool unit guard, registries
 read-only. Soul 81 / vessel 90 / proof 31 held; Update, not
 Evolution.
+
+## Language-tripwire integrity (v1.143, docs/140)
+Respelling must not switch a tripwire off: lang="JA",
+fullwidth/zero-width lang, target="Business"/"KEIGO" read
+clean/no-negation before; unknown lang read clean, blank
+text claimed ("en", 0.3), NEGATION/TUNISIAN_MARKERS were
+clearable, "whenever" matched "never". Canon identity+text
+(NFKC+format-strip+casefold), blank = unmeasured "und",
+unknown language = safest verdict, registries read-only,
+Latin cues letter-bounded. Soul 81 / vessel 90 / proof 31
+held; Update, not Evolution.

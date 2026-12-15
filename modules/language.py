@@ -5,10 +5,12 @@ based; register checks flag surface markers only. A clean result never
 proves correct keigo, dialect, or tone -- owner corrections are gold.
 """
 import re
+import unicodedata
+from types import MappingProxyType
 
 LANGS = ("ja", "en", "ar", "zh", "fr", "es", "ko", "it", "de", "hi")
 
-NEGATION = {
+NEGATION = MappingProxyType({k: tuple(v) for k, v in {
     "ja": ["しない", "しません", "ではない", "じゃない", "ないで", "禁止", "不可", "NG", "避け"],
     "en": ["do not", "don't", "never", "no ", "not ", "avoid", "without", "cannot", "can't"],
     "ar": ["لا ", "لن ", "ليس", "ممنوع", "بدون", "ما نعملش", "مانعملش", "مش "],
@@ -19,20 +21,58 @@ NEGATION = {
     "it": ["non ", "mai", "senza", "evitare"],
     "de": ["nicht", "nie", "ohne", "vermeiden"],
     "hi": ["नहीं", "मत ", "बिना", "कभी नहीं"],
-}
+}.items()})
 # Tunisian dialect awareness markers (surface forms only).
-TUNISIAN_MARKERS = ["برشا", "توة", "شنوة", "علاش", "كيفاش", "باش ", "مانعملش", "ما نعملش", "يزي", "صحيت"]
+TUNISIAN_MARKERS = ("برشا", "توة", "شنوة", "علاش", "كيفاش", "باش ", "مانعملش", "ما نعملش", "يزي", "صحيت")
 
-_FR = {"le", "la", "les", "de", "des", "nous", "vous", "est", "pour", "avec", "merci"}
-_ES = {"el", "la", "los", "las", "de", "nosotros", "usted", "es", "para", "con", "gracias"}
-_EN = {"the", "we", "you", "please", "and", "for", "with", "will", "decision"}
-_IT = {"il", "la", "di", "noi", "lei", "è", "per", "con", "grazie"}
-_DE = {"der", "die", "das", "wir", "sie", "ist", "für", "mit", "danke", "bitte"}
+_FR = frozenset({"le", "la", "les", "de", "des", "nous", "vous", "est", "pour", "avec", "merci"})
+_ES = frozenset({"el", "la", "los", "las", "de", "nosotros", "usted", "es", "para", "con", "gracias"})
+_EN = frozenset({"the", "we", "you", "please", "and", "for", "with", "will", "decision"})
+_IT = frozenset({"il", "la", "di", "noi", "lei", "è", "per", "con", "grazie"})
+_DE = frozenset({"der", "die", "das", "wir", "sie", "ist", "für", "mit", "danke", "bitte"})
+
+
+def _canon(value):
+    """Canonical identity: NFKC, format chars stripped, casefolded.
+
+    "JA", " ja ", fullwidth and zero-width spellings are the same
+    language/target; exact spelling must not switch a check off.
+    """
+    if not isinstance(value, str):
+        return None
+    t = unicodedata.normalize("NFKC", value)
+    t = "".join(c for c in t if unicodedata.category(c) != "Cf")
+    return t.strip().casefold()
+
+
+def _text(text, *, allow_blank=False):
+    if not isinstance(text, str):
+        raise TypeError("text must be str, got %s" % type(text).__name__)
+    t = unicodedata.normalize("NFKC", text)
+    t = "".join(c for c in t if unicodedata.category(c) != "Cf")
+    if not allow_blank and not t.strip():
+        raise ValueError("text is blank: unmeasured, not clean")
+    return t
+
+
+def _resolve_lang(text, lang):
+    """Canonical known lang, or None when unknown/unmeasured."""
+    if lang is None:
+        detected = detect_language(text)[0]
+        return detected if detected in LANGS else None
+    canon = _canon(lang)
+    return canon if canon in LANGS else None
 
 
 def detect_language(text):
-    """Return (lang, confidence, basis). Script first, stopwords second."""
-    t = text or ""
+    """Return (lang, confidence, basis). Script first, stopwords second.
+
+    Blank text is unmeasured ("und", 0.0), never a default language
+    claim; non-text raises TypeError.
+    """
+    t = _text(text, allow_blank=True)
+    if not t.strip():
+        return "und", 0.0, "no-text-unmeasured"
     if re.search(r"[\uac00-\ud7a3]", t):
         return "ko", 0.95, "hangul"
     if re.search(r"[\u0900-\u097f]", t):
@@ -52,15 +92,38 @@ def detect_language(text):
     return best, min(0.9, 0.5 + 0.1 * scores[best]), "stopwords"
 
 
+def _cue_hit(low, cue):
+    cue = cue.lower()
+    if cue.isascii() and any(c.isalpha() for c in cue):
+        # Latin cues need letter boundaries: "whenever" is not "never".
+        return re.search(r"(?<![a-z])" + re.escape(cue.strip()) + r"(?![a-z])", low) is not None
+    return cue in low
+
+
 def has_negation(text, lang=None):
-    lang = lang or detect_language(text)[0]
-    low = (text or "").lower()
-    return any(cue.lower() in low for cue in NEGATION.get(lang, []))
+    """True/False negation tripwire. Unknown language reads True:
+    a missed negation inverts an instruction, so unmeasured takes
+    the safest verdict, never False. Blank/non-text raise."""
+    t = _text(text)
+    resolved = _resolve_lang(t, lang)
+    if resolved is None:
+        return True
+    low = t.lower()
+    return any(_cue_hit(low, cue) for cue in NEGATION.get(resolved, ()))
 
 
 def register_check(text, lang=None, target="business"):
-    """Flag surface register issues. Returns list of flags (empty=clean)."""
-    lang = lang or detect_language(text)[0]
+    """Flag surface register issues. Returns list of flags (empty=clean).
+
+    Unknown language is flagged, never clean; lang/target identity
+    canonicalizes so respelling cannot switch the check off.
+    Blank/non-text raise: no text is unmeasured, not clean.
+    """
+    text = _text(text)
+    lang = _resolve_lang(text, lang)
+    if lang is None:
+        return ["unknown-language-unmeasured"]
+    target = _canon(target)
     flags = []
     if lang == "ja":
         plain = bool(re.search(r"(だ。|である。|する。|した。|だね|じゃん)", text))
