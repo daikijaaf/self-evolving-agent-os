@@ -146,3 +146,58 @@ class T2x(unittest.TestCase):
         self.assertEqual(cov["lateral"], "10/10")
         self.assertEqual(cov["gate_pass"], "5/10")
         self.assertTrue(cov["lateral_stop"])
+
+class TIntegrity(unittest.TestCase):
+    # docs/138: degenerate shapes must not pass/claim/stop-stop.
+    def test_blank_evidence_not_conclusion(self):
+        bad = verify_lateral({"evidence": " ",
+            "premise_fate": "survived", "counterargument": " "})
+        self.assertFalse(bad["accepted"])
+        ok = verify_lateral({"evidence": "e",
+            "premise_fate": " Survived ", "counterargument": "c"})
+        self.assertTrue(ok["accepted"])
+    def test_nan_measurement_raises_not_calm(self):
+        for kw in ({"credibility": float("nan")},
+                   {"uncertainty": float("inf")},
+                   {"unanimous": "no"}, {"stuck_cycles": "2"}):
+            with self.assertRaises(ValueError):
+                lateral_trigger(**kw)
+        with self.assertRaises(ValueError):
+            weave_plan("x", time_budget=float("nan"))
+    def test_empty_spin_string_is_not_evidence(self):
+        self.assertTrue(empty_spin([{"new_evidence": "no"}] * 2))
+        self.assertFalse(empty_spin(
+            [{"new_evidence": True}, {"new_evidence": 0}]))
+    def test_transition_gate_degenerate(self):
+        for mut in ({"evidence": " "}, {"credibility": True},
+                    {"cost_risk_time": {"cost": "no", "risk": 0,
+                                        "time_estimate": 1}},
+                    {"cost_risk_time": {"cost": float("nan"),
+                                        "risk": 0,
+                                        "time_estimate": 1}}):
+            self.assertFalse(
+                transition_gate(dict(FULL, **mut), "a", "b",
+                                kind="lateral_return")["passed"], mut)
+        self.assertFalse(transition_gate(
+            FULL, "a", "b", kind="bogus")["passed"])
+        self.assertTrue(transition_gate(
+            FULL, "a", "b", kind=" Lateral_Return ")["passed"])
+    def test_coverage_capped_by_frame(self):
+        trace = [{"vertical_layer": i, "lateral": f"l{i}",
+                  "procedure": f"p{i}"} for i in range(20)]
+        cov = frame_coverage(trace)
+        self.assertEqual(cov["vertical"], "7/7")
+        self.assertEqual(cov["lateral"], "0/5")
+        trace2 = [{"sublayer": i, "lateral": f"l{i}",
+                   "procedure": f"p{i}", "gate_passed": "no"}
+                  for i in range(20)]
+        cov2 = frame_coverage_2x(trace2)
+        self.assertEqual(cov2["vertical"], "14/14")
+        self.assertEqual(cov2["gate_pass"], "0/20")
+    def test_depth_and_text_shapes(self):
+        self.assertTrue(audit_answer("hi", depth=" Light ").passed)
+        with self.assertRaises(ValueError):
+            audit_answer("hi", depth="lite")
+        with self.assertRaises(TypeError):
+            audit_answer(None)
+        self.assertEqual(required_depth("ｄｅｆｉｎｉｔｉｏｎ"), "deep")

@@ -107,7 +107,12 @@ evidence, counterargument/minority, quantitative degree,
 uncertainty, cost/risk/elapsed+estimate must all be present;
 failure means rewrite, not deliver. No claim without evidence;
 2 cycles without new evidence stops (empty spin). Shallow is a
-defect, not a style.
+defect, not a style. Gate integrity (v1.141.0, docs/138):
+blank evidence is not evidence, NaN credibility/uncertainty
+raises instead of reading calm, new_evidence counts only as
+True/1 ("no" is not evidence), unknown transition kind blocks,
+coverage counts only named layers/moves/procedures and
+gate_passed exactly True.
 
 ## Thinking frame (vertical x horizontal)
 Cognition is vertical 7 layers (signal, affect, perception, memory,

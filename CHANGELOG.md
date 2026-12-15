@@ -1,3 +1,14 @@
+## 1.141.0
+- Thinking-harness gate integrity (docs/138): whitespace-only
+  evidence/counterargument was conclusion-eligible, cost_risk_time
+  "no"/NaN/negative passed the full transition gate, NaN
+  credibility suppressed the lateral jump, new_evidence="no"
+  kept empty spin running, invented coverage reported 20/7 and
+  gate_passed="no" counted 20/20. Gates now canonicalize
+  identity, refuse blank fields, validate finite measurements,
+  count only named frame values. Degrees held soul 81 /
+  vessel 90 / proof 31; Update, not Evolution.
+
 ## 1.140.0
 - Premise-gate snapshot integrity (docs/137): an empty gate
   passed everything; severity was read live while patterns

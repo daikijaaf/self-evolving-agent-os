@@ -9,7 +9,7 @@ Owner thought hierarchy (22 steps), dynamically ordered by
 credibility/impact/uncertainty/risk/time via modules.chain.
 """
 from __future__ import annotations
-import re
+import math, re, unicodedata
 from dataclasses import dataclass, field
 
 CHAIN_22 = ["inventory","retrospective","premise_attack","evidence",
@@ -24,14 +24,62 @@ DEEP_TRIGGERS = ("定義","完璧","戦略","評価","判断","設計","なぜ",
  "should we","tradeoff","risk")
 SHALLOW_OK = ("何時","どこ","リンク","ありがとう","ok","はい")
 
+
+def _canon(value):
+    # One identity for depth/kind/fate/coverage names: NFKC
+    # (fullwidth folds), format chars (zero-width) removed,
+    # casefolded, separators normalized. Respelled " Survived "
+    # is the same fate; respelled kinds must not change verdicts.
+    if not isinstance(value, str):
+        return None
+    text = unicodedata.normalize("NFKC", value)
+    text = "".join(c for c in text if unicodedata.category(c) != "Cf")
+    return re.sub(r"[\s\-/]+", "_", text.strip().casefold()).strip("_")
+
+def _unit(value, name):
+    # A failed measurement must not read as calm: NaN credibility
+    # suppressed the lateral jump, bool/string shapes inverted it.
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value) or not 0.0 <= value <= 1.0:
+        raise ValueError(f"{name} must be a finite number in [0,1]")
+    return float(value)
+
+def _budget(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value) or value <= 0:
+        raise ValueError("time_budget must be a finite number > 0")
+    return float(value)
+
+def _count(value, name):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"{name} must be a non-negative int")
+    return value
+
+def _nonblank(value):
+    return isinstance(value, str) and bool(value.strip())
+
+def _has_evidence(value):
+    # Recorded shapes are bool and int 1/0; "no"/"false" strings
+    # are not evidence (truthiness kept empty spin running).
+    return value is True or (isinstance(value, int)
+                             and not isinstance(value, bool)
+                             and value == 1)
+
+FATES = ("survived", "fallen", "undecided")
+
 @dataclass
 class AnswerAudit:
     score: int; passed: bool; missing: list; depth: str
 
 def required_depth(prompt: str) -> str:
-    p = prompt.lower()
+    if not isinstance(prompt, str):
+        raise TypeError("prompt must be a string")
+    # Fullwidth/zero-width respellings must not evade deep mode.
+    p = unicodedata.normalize("NFKC", prompt)
+    p = "".join(c for c in p if unicodedata.category(c) != "Cf")
+    p = p.casefold()
     if any(t in p for t in DEEP_TRIGGERS): return "deep"
-    if len(prompt) > 120: return "deep"
+    if len(p) > 120: return "deep"
     return "light"
 
 # Evidence gate: each element must be present in a deep answer.
@@ -47,6 +95,11 @@ GATES = {
 }
 
 def audit_answer(text: str, depth: str = "deep") -> AnswerAudit:
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    depth = _canon(depth)
+    if depth not in ("deep", "light"):
+        raise ValueError("depth must be 'deep' or 'light'")
     if depth == "light":
         return AnswerAudit(100, True, [], depth)
     missing = [k for k, pat in GATES.items()
@@ -58,12 +111,23 @@ def audit_answer(text: str, depth: str = "deep") -> AnswerAudit:
 
 def empty_spin(cycles: list) -> bool:
     """Stop when 2 consecutive cycles add no new evidence."""
+    if isinstance(cycles, (str, bytes)) \
+            or not isinstance(cycles, (list, tuple)) \
+            or any(not isinstance(c, dict) for c in cycles):
+        raise TypeError("cycles must be a list of dicts")
     if len(cycles) < 2: return False
-    return all(not c.get("new_evidence") for c in cycles[-2:])
+    return all(not _has_evidence(c.get("new_evidence"))
+               for c in cycles[-2:])
 
 def deep_prompt(task: str, credibility=0.5, uncertainty=0.5,
                 risk=0.5, impact=0.5, time_budget=60) -> str:
     """Generate the enforced thinking scaffold for a task."""
+    if not _nonblank(task):
+        raise ValueError("task must be a non-blank string")
+    credibility = _unit(credibility, "credibility")
+    uncertainty = _unit(uncertainty, "uncertainty")
+    risk = _unit(risk, "risk"); impact = _unit(impact, "impact")
+    time_budget = _budget(time_budget)
     from modules.chain import Step, schedule
     steps = [Step(name=n, credibility=credibility,
                   uncertainty=uncertainty, risk=risk, impact=impact,
@@ -126,6 +190,11 @@ PROCEDURE_10 = [
 def lateral_trigger(credibility=0.5, uncertainty=0.5, stuck_cycles=0,
                     unanimous=False) -> bool:
     """Jump sideways when vertical descent is likely trapped."""
+    credibility = _unit(credibility, "credibility")
+    uncertainty = _unit(uncertainty, "uncertainty")
+    stuck_cycles = _count(stuck_cycles, "stuck_cycles")
+    if not isinstance(unanimous, bool):
+        raise ValueError("unanimous must be a bool")
     return (credibility < 0.5 or uncertainty > 0.6
             or stuck_cycles >= 2 or unanimous)
 
@@ -135,9 +204,12 @@ def weave_plan(task, credibility=0.5, uncertainty=0.5, risk=0.5,
     """Traversal coordinates (procedure x vertical x lateral) priced
     by the dynamic 22-step chain. Lateral budget capped at 30% of
     time; minimum one lateral move in deep work (premise_attack)."""
+    if not _nonblank(task):
+        raise ValueError("task must be a non-blank string")
+    _unit(risk, "risk"); _unit(impact, "impact")
+    time_budget = _budget(time_budget)
     jump = lateral_trigger(credibility, uncertainty, stuck_cycles,
                            unanimous)
-    moves = list(LATERAL_MOVES)
     traversal = []
     for i, (step, layer) in enumerate(PROCEDURE_10):
         lateral = None
@@ -164,24 +236,41 @@ def weave_plan(task, credibility=0.5, uncertainty=0.5, risk=0.5,
 def verify_lateral(candidate: dict) -> dict:
     """Return-to-vertical gate. Candidate needs evidence, a stated
     premise fate, and a counterargument; else it stays a hypothesis."""
-    missing = [k for k in ("evidence", "premise_fate", "counterargument")
-               if not candidate.get(k)]
-    if candidate.get("premise_fate") not in ("survived", "fallen",
-                                             "undecided", None):
-        missing.append("premise_fate_value")
+    if not isinstance(candidate, dict):
+        raise TypeError("candidate must be a dict")
+    # Blank strings are not evidence: whitespace-only fields were
+    # accepted as conclusion-eligible.
+    missing = [k for k in ("evidence", "counterargument")
+               if not _nonblank(candidate.get(k))]
+    if _canon(candidate.get("premise_fate")) not in FATES:
+        missing.append("premise_fate" if candidate.get("premise_fate")
+                       in (None, "") else "premise_fate_value")
     return {"accepted": not missing, "missing": missing,
             "status": "conclusion-eligible" if not missing
                       else "hypothesis-only"}
 
+def _trace(trace):
+    if isinstance(trace, (str, bytes)) \
+            or not isinstance(trace, (list, tuple)) \
+            or any(not isinstance(t, dict) for t in trace):
+        raise TypeError("trace must be a list of dicts")
+
 def frame_coverage(trace: list) -> dict:
     """Quantitative coverage of a thinking trace (list of dicts with
     vertical_layer / lateral / procedure / lateral_outcome)."""
-    v = {t.get("vertical_layer") for t in trace} - {None}
-    h = {t.get("lateral") for t in trace} - {None}
-    p = {t.get("procedure") for t in trace} - {None}
-    gen = [t for t in trace if t.get("lateral")]
+    _trace(trace)
+    # Only named layers/moves/procedures count: invented values
+    # reported coverage 20/7, above the frame itself.
+    v = {t["vertical_layer"] for t in trace
+         if isinstance(t.get("vertical_layer"), int)
+         and not isinstance(t.get("vertical_layer"), bool)
+         and 1 <= t["vertical_layer"] <= 7}
+    h = {_canon(t.get("lateral")) for t in trace} & set(LATERAL_MOVES)
+    p = {_canon(t.get("procedure")) for t in trace} \
+        & {s for s, _ in PROCEDURE_10}
+    gen = [t for t in trace if _canon(t.get("lateral")) in LATERAL_MOVES]
     survived = [t for t in gen
-                if t.get("lateral_outcome") == "survived"]
+                if _canon(t.get("lateral_outcome")) == "survived"]
     return {"vertical": f"{len(v)}/7", "lateral": f"{len(h)}/5",
             "procedure": f"{len(p)}/10",
             "lateral_yield": (f"{len(survived)}/{len(gen)}"
@@ -246,23 +335,46 @@ def transition_gate(artifact: dict, from_ref: str, to_ref: str,
     Artifact must carry evidence, premise_fate, counterargument,
     credibility in [0,1], cost_risk_time {cost,risk,time_estimate}.
     Empty spin: >=2 cycles without new evidence blocks transition."""
+    if not isinstance(artifact, dict):
+        raise TypeError("artifact must be a dict")
+    kind = _canon(kind)
     if kind == "lateral_jump":
-        missing = [k for k in ("premise_named",) if not artifact.get(k)]
+        missing = ([] if _nonblank(artifact.get("premise_named"))
+                   else ["premise_named"])
         return {"passed": not missing, "missing": missing,
                 "from": from_ref, "to": to_ref, "kind": kind,
                 "status": "hypothesis" if not missing else "blocked"}
-    missing = [k for k in GATE_REQUIRED if artifact.get(k) in (None,"")]
-    if artifact.get("premise_fate") not in ("survived","fallen",
-                                           "undecided",None):
-        missing.append("premise_fate_value")
+    missing = []
+    if kind not in ("vertical", "lateral_return"):
+        missing.append("kind_value")
+    # Blank strings are not evidence/counterargument.
+    missing += [k for k in ("evidence", "counterargument")
+                if not _nonblank(artifact.get(k))]
+    if _canon(artifact.get("premise_fate")) not in FATES:
+        missing.append("premise_fate" if artifact.get("premise_fate")
+                       in (None, "") else "premise_fate_value")
     c = artifact.get("credibility")
-    if c is not None and not (isinstance(c,(int,float)) and 0 <= c <= 1):
+    if c is None:
+        missing.append("credibility")
+    elif isinstance(c, bool) or not isinstance(c, (int, float)) \
+            or not math.isfinite(c) or not 0 <= c <= 1:
         missing.append("credibility_range")
-    crt = artifact.get("cost_risk_time") or {}
-    if crt and any(crt.get(k) is None
-                   for k in ("cost","risk","time_estimate")):
+    crt = artifact.get("cost_risk_time")
+    if crt is None:
+        missing.append("cost_risk_time")
+    elif not isinstance(crt, dict) or any(
+            isinstance(crt.get(k), bool)
+            or not isinstance(crt.get(k), (int, float))
+            or not math.isfinite(crt.get(k)) or crt.get(k) < 0
+            for k in ("cost", "risk", "time_estimate")):
+        # "no"/NaN/negative cost-risk-time passed the full gate.
         missing.append("cost_risk_time_fields")
-    if cycles_without_evidence >= 2 and not artifact.get("new_evidence"):
+    if isinstance(cycles_without_evidence, bool) \
+            or not isinstance(cycles_without_evidence, int) \
+            or cycles_without_evidence < 0:
+        missing.append("cycles_without_evidence_value")
+    elif cycles_without_evidence >= 2 \
+            and not _has_evidence(artifact.get("new_evidence")):
         missing.append("empty_spin")
     passed = not missing
     return {"passed": passed, "missing": missing, "from": from_ref,
@@ -278,6 +390,10 @@ def traverse_plan_2x(task, credibility=0.5, uncertainty=0.5, risk=0.5,
     named sublayers; lateral variants assigned when triggered
     (premise_replace minimum in deep work); every step carries its
     transition gate spec. Lateral budget cap 30%/10% as before."""
+    if not _nonblank(task):
+        raise ValueError("task must be a non-blank string")
+    _unit(risk, "risk"); _unit(impact, "impact")
+    time_budget = _budget(time_budget)
     jump = lateral_trigger(credibility, uncertainty, stuck_cycles,
                            unanimous)
     assign = {"premise_attack":"premise_replace",
@@ -319,15 +435,21 @@ def traverse_plan_2x(task, credibility=0.5, uncertainty=0.5, risk=0.5,
 def frame_coverage_2x(trace: list) -> dict:
     """Coverage for 14x10 traces: sublayer / lateral variant /
     procedure / gate pass rate / lateral yield + stop rule."""
-    v = {t.get("sublayer") for t in trace} - {None}
-    h = {t.get("lateral") for t in trace} - {None}
-    p = {t.get("procedure") for t in trace} - {None}
+    _trace(trace)
+    v = {t["sublayer"] for t in trace
+         if isinstance(t.get("sublayer"), int)
+         and not isinstance(t.get("sublayer"), bool)
+         and 1 <= t["sublayer"] <= 14}
+    h = {_canon(t.get("lateral")) for t in trace} & set(LATERAL_10)
+    p = {_canon(t.get("procedure")) for t in trace} \
+        & {s for s, _ in PROCEDURE_10_SUB}
     gates = [t for t in trace if "gate_passed" in t]
-    gen = [t for t in trace if t.get("lateral")]
-    survived = [t for t in gen if t.get("lateral_outcome")=="survived"]
+    gen = [t for t in trace if _canon(t.get("lateral")) in LATERAL_10]
+    survived = [t for t in gen
+                if _canon(t.get("lateral_outcome")) == "survived"]
     return {"vertical": f"{len(v)}/14", "lateral": f"{len(h)}/10",
             "procedure": f"{len(p)}/10",
-            "gate_pass": (f"{sum(1 for t in gates if t['gate_passed'])}"
+            "gate_pass": (f"{sum(1 for t in gates if t['gate_passed'] is True)}"
                           f"/{len(gates)}" if gates else "0/0"),
             "lateral_yield": (f"{len(survived)}/{len(gen)}"
                               if gen else "0/0"),
