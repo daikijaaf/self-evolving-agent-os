@@ -56,3 +56,10 @@ batch ingest, support-gated associations, calibration harness (bins/ECE/Brier).
 Measured synthetic: 100k observations 11.5k rows/s, associations 15.6 s
 (quadratic pair counting is the bottleneck), registry 750 -> 800 in one
 evolution cycle. Synthetic calibration only; real calibration unmeasured.
+Neural real-data layer (docs/146): modules/neural_real.py — isotonic
+calibrator hooked into user_model observe() (owner corrections never
+calibrated down, no data = raw flagged uncalibrated), temporal
+train/calibration/test training of MLP vs logistic on register outcomes.
+Measured 2026-12-15: logistic beat MLP on held-out window, ECE 0.264 raw
+and calibration did not help under drift. Shadow/log-only; no gating
+until two consecutive windows beat the baseline.
