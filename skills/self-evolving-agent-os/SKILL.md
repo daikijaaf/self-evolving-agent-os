@@ -932,3 +932,13 @@ non-bool unit guards, read-only registries, only urgent=True
 is urgent, claimed-measured malformed reads tighten (1.0),
 selection by decayed confidence then owner rank. Soul 81 /
 vessel 90 / proof 31 held; Update, not Evolution.
+
+## Opinion-gate integrity (v1.152, docs/150)
+The external-opinion gates must not switch off by respelling:
+fullwidth/zero-width/plural proliferation kinds were allowed,
+degree 500/-70 reported capability/calibrated, and zero-width-
+only fields counted as stated proof/measurement/evidence.
+Canonical identity (NFKC+format-strip+casefold+separator
+removal), plural frozen kinds are the same kind, degree value
+must be within 0-100 or demoted. Soul 81 / vessel 90 / proof
+31 held; Update, not Evolution.

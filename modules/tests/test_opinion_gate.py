@@ -58,5 +58,23 @@ class OpinionGateTest(unittest.TestCase):
         for a, b in ((-5, 10), (10, -5), (True, 1), (float("nan"), 1)):
             self.assertFalse(og.link_hit_rate(a, b)["identifiable"])
 
+    def test_respelled_kinds_and_out_of_range_degrees(self):
+        # docs/150: fullwidth/zero-width/plural kinds evaded the
+        # freeze; degree 500/-70 reported capability/calibrated;
+        # zero-width-only fields counted as stated.
+        for k in ("\uff52\uff4f\uff4c\uff45", "role\u200b",
+                  "roles", "lay er", "SKILLS"):
+            self.assertFalse(og.proliferation_allowed(k)["allowed"], k)
+        self.assertTrue(og.proliferation_allowed("document")["allowed"])
+        for v in (500, -70, 100.0001):
+            self.assertEqual(og.degree_report(
+                "proof", v, "d", "p", "val")["status"], "demoted")
+        self.assertEqual(og.degree_report(
+            "\u200b", 31, "d", "p", "val")["status"], "demoted")
+        self.assertFalse(og.cycle_worth_running(
+            "\u200b", "\u200b")["run"])
+        self.assertFalse(og.proliferation_allowed(
+            "role", "\u200b", "m", "e")["allowed"])
+
 if __name__ == "__main__":
     unittest.main()

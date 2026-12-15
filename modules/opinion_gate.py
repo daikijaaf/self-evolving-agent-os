@@ -13,10 +13,24 @@ arbitrary role/skill cuts, abolishing separate loops).
 """
 from __future__ import annotations
 import math
+import unicodedata
+
+
+def _canon(v):
+    # Identity for gate words: fullwidth, zero-width/format chars,
+    # case and separators must not respell a frozen kind or a
+    # stated field into a different (allowed / present) thing.
+    if not isinstance(v, str):
+        return ""
+    t = unicodedata.normalize("NFKC", v)
+    t = "".join(c for c in t
+                if unicodedata.category(c) != "Cf")
+    return "".join(c for c in t.casefold()
+                   if c not in " \t\r\n-_/")
 
 
 def _nonempty_str(v):
-    return isinstance(v, str) and bool(v.strip())
+    return isinstance(v, str) and bool(_canon(v))
 
 
 def _finite_number(v):
@@ -36,7 +50,10 @@ def proliferation_allowed(kind, proof_hole=None, measurement=None,
     measurement plan and external evidence source. Else frozen."""
     if not _nonempty_str(kind):
         return {"allowed": False, "reason": "invalid kind: unmeasured"}
-    if kind.strip().casefold() not in PROLIFERATION_KINDS:
+    canon = _canon(kind)
+    if canon.endswith("s") and canon[:-1] in PROLIFERATION_KINDS:
+        canon = canon[:-1]  # plural is the same frozen kind
+    if canon not in PROLIFERATION_KINDS:
         return {"allowed": True, "reason": "not proliferation kind"}
     missing = [n for n, v in (("proof_hole", proof_hole),
                               ("measurement", measurement),
@@ -60,7 +77,9 @@ def degree_report(name, value, operational_definition=None,
                if not _nonempty_str(v)]
     if not _nonempty_str(name):
         missing.append("name")
-    if not _finite_number(value):
+    # Degrees in this OS are /100; 500 or -70 with the three
+    # strings present previously reported "capability/calibrated".
+    if not _finite_number(value) or not (0 <= value <= 100):
         missing.append("value")
     if missing:
         return {"name": name, "value": value, "status": "demoted",
