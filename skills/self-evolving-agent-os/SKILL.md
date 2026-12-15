@@ -139,6 +139,10 @@ correction wins; unobserved is unmeasured. Unconscious surfacing is
 hypothesis-only until evidence + premise fate + counterargument.
 Owner link: prediction with credibility, correction loop, rhythm,
 stated values, hard stops, sensitive-trait inference refused.
+Gate integrity (v1.151.0, docs/149): action/trait identity is
+canonical (respelled " Spending " still hits the hard stop, respelled
+sensitive traits still refused), NaN is unmeasured and never clamps
+to the maximum, malformed readings/state fail closed (defer/owner).
 
 Thinking 2x (v1.43.0, docs/37): vertical 14 sublayers (7 cognition
 layers split in two: raw_capture/signal_validation,

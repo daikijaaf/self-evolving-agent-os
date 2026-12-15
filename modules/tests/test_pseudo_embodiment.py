@@ -43,3 +43,38 @@ class T(unittest.TestCase):
         self.assertEqual(list(layer_map().keys()), LAYERS); self.assertEqual(len(LAYERS), 7)
 
 if __name__ == "__main__": unittest.main()
+
+class Integrity(unittest.TestCase):
+    def test_hard_stop_respelling_and_nan_fail_closed(self):
+        import math
+        b = PseudoBody(); r = b.sense()
+        for ak in (" Spending ", "SPENDING", "external sending",
+                   "ｅｘｔｅｒｎａｌ＿ｓｅｎｄｉｎｇ", "spend\u200bing"):
+            self.assertEqual(b.gate(r, ak)["decision"], "owner", ak)
+            self.assertEqual(PseudoEmotion().gate(
+                {"valence": 0, "arousal": 0}, ak)["decision"], "owner", ak)
+        r.resource_state = math.nan
+        self.assertEqual(b.gate(r, "deep")["decision"], "defer")
+        with self.assertRaises(ValueError): PseudoBody(budget_total=math.nan)
+        with self.assertRaises(ValueError): b.sense(queue_depth=math.nan)
+    def test_nan_is_unmeasured_not_maximal(self):
+        import math
+        e = PseudoEmotion()
+        with self.assertRaises(ValueError):
+            e.observe(math.nan, math.nan, "observable", "sig",
+                      confidence=math.nan)
+        with self.assertRaises(ValueError): PseudoEmotion(half_life_s=0)
+        with self.assertRaises(ValueError): PseudoEmotion(half_life_s=-1)
+        u = PseudoUnconscious()
+        with self.assertRaises(ValueError): u.associate("a", "b", math.nan)
+        with self.assertRaises(ValueError): PseudoUnconscious(-1)
+        with self.assertRaises(ValueError): u.incubate("p", "queue")
+    def test_sensitive_respelling_refused(self):
+        link = OwnerLink()
+        for k in (" race ", "mental-health", "mental health",
+                  "ｍｅｎｔａｌ＿ｈｅａｌｔｈ", "ra\u200bce"):
+            with self.assertRaises(ValueError): link.learn_preference(k, "x")
+        link.learn_preference("Report Style", "bullets")
+        self.assertEqual(link.predict_preference("report-style")["value"],
+                         "bullets")
+        with self.assertRaises(ValueError): link.observe_rhythm(24)
