@@ -901,3 +901,15 @@ registries read-only (nested), plan/reading return copies;
 degrees() must not re-mint stale scores (vessel 92 /
 external 71 replaced by held 90 / 20-40). Soul 81 / vessel 90
 / proof 31 held; Update, not Evolution.
+
+## Holdout leakage integrity (v1.145, docs/142)
+A holdout must not leak by shape, in either implementation:
+validate_split("h1", ["h1"]) read disjoint (bare string per
+character), zero-width/fullwidth/decomposed ids evaded
+overlap, a zero-width claim key registered twice,
+{"f1": nan} confirmed, reg.claims mutation reset the one
+confirmation. Ids are a collection of str/int, identity
+NFKC+format-strip (claim casefold, id case kept), non-finite
+result refused without consuming, registry state private
+with copy returns. Soul 81 / vessel 90 / proof 31 held;
+Update, not Evolution.

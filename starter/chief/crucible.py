@@ -31,6 +31,7 @@ import hashlib
 import math
 import random
 import re
+import unicodedata
 
 from .core import fmt_dt, utcnow
 
@@ -230,7 +231,7 @@ def judge_pool(candidates, author_family=None, attacker_family=None,
 
 
 # -- 3. mass-production discipline ------------------------------------------
-# Integrity (docs/111), same rules as modules/holdout_discipline.py:
+# Integrity (docs/111, docs/142), same rules as modules/holdout_discipline.py:
 # invalid shapes must not become discoveries or confirmations.
 def _probability(value, name, allow_zero=False):
     if (isinstance(value, bool) or not isinstance(value, (int, float))
@@ -243,34 +244,59 @@ def _probability(value, name, allow_zero=False):
 
 
 def _pvalues(pvalues):
+    if isinstance(pvalues, (str, bytes, dict)) or pvalues is None:
+        raise ValueError("p-values must be a collection of probabilities")
     return [_probability(p, "p-value", allow_zero=True) for p in pvalues]
 
 
-def _canonical_ids(ids):
-    """Ids as a set: str, stripped, deduplicated. Blank ids raise.
+def _canon_text(text):
+    # docs/142: identity is NFKC + format-char strip, so zero-width,
+    # fullwidth and decomposed spellings are the same id/claim.
+    return "".join(ch for ch in unicodedata.normalize("NFKC", text)
+                   if unicodedata.category(ch) != "Cf").strip()
 
-    Case is preserved: holdout ids are machine ids and "H1" vs "h1"
-    may be distinct items."""
-    canonical = [str(i).strip() for i in ids]
+
+def _canonical_ids(ids):
+    """Ids as a set: str/int, canonical, deduplicated.
+
+    A bare string is one id spelled out, not a collection: iterating
+    it per character let tuning="h1" pass as disjoint from ["h1"].
+    None/bool/float are not ids (str() coercion invented "None")."""
+    if isinstance(ids, (str, bytes, dict)) or ids is None:
+        raise ValueError("ids must be a collection of ids, not a bare value")
+    canonical = []
+    for i in ids:
+        if isinstance(i, bool) or not isinstance(i, (str, int)):
+            raise ValueError(f"holdout/tuning ids must be str or int: {i!r}")
+        canonical.append(_canon_text(str(i)))
     if any(not i for i in canonical):
         raise ValueError("holdout/tuning ids must be non-blank")
     return set(canonical)
 
 
 def _claim_key(claim_key):
-    key = str(claim_key).strip().casefold()
+    if not isinstance(claim_key, str):
+        raise ValueError("claim_key must be text")
+    key = _canon_text(claim_key).casefold()
     if not key:
         raise ValueError("claim_key must be non-blank")
     return key
 
 
 def _result_present(result):
+    # A NaN/inf/blank/None leaf is a failed measurement, not a
+    # result: {"f1": nan} confirmed before docs/142.
     if result is None:
         return False
+    if isinstance(result, float):
+        return math.isfinite(result)
     if isinstance(result, str):
-        return bool(result.strip())
-    if isinstance(result, (dict, list, tuple, set)):
-        return bool(result)
+        return bool(_canon_text(result))
+    if isinstance(result, dict):
+        return bool(result) and all(
+            _result_present(v) for v in result.values())
+    if isinstance(result, (list, tuple, set)):
+        return bool(result) and all(_result_present(v) for v in result)
     return True  # 0 and False are results, not absence
 
 
@@ -310,10 +336,9 @@ def benjamini_hochberg(pvalues, q=0.05):
 def expected_false_discoveries(n_tests, alpha=0.05):
     """Naive testing manufactures discoveries: n * alpha of them
     under no signal. 432 tests at 0.05 -> 21.6 per world."""
-    if (isinstance(n_tests, bool)
-            or not isinstance(n_tests, (int, float))
-            or not math.isfinite(n_tests) or n_tests < 0):
-        raise ValueError(f"n_tests must be a finite count >= 0: {n_tests!r}")
+    if isinstance(n_tests, bool) or not isinstance(n_tests, int) \
+            or n_tests < 0:
+        raise ValueError(f"n_tests must be an integer count >= 0: {n_tests!r}")
     alpha = _probability(alpha, "alpha", allow_zero=True)
     return round(n_tests * alpha, 4)
 
@@ -326,7 +351,7 @@ def validate_split(tuning_ids, holdout_ids):
     try:
         tuning = _canonical_ids(tuning_ids)
         holdout = _canonical_ids(holdout_ids)
-    except ValueError:
+    except (ValueError, TypeError):
         return {"disjoint": False, "overlap": [],
                 "tuning_n": 0, "holdout_n": 0}
     overlap = sorted(tuning & holdout)
@@ -343,6 +368,8 @@ def no_signal_worlds(n_worlds=40, n_tests=432, alpha=0.05, seed=42):
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise ValueError(f"{name} must be a positive integer: {value!r}")
     alpha = _probability(alpha, "alpha")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError(f"seed must be an integer: {seed!r}")
     rng = random.Random(seed)
     naive_total = corrected_total = 0
     for _ in range(n_worlds):

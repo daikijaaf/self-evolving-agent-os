@@ -118,6 +118,31 @@ class HoldoutTest(unittest.TestCase):
         result["f1"] = 0.99
         self.assertEqual(reg.claims["claim"]["result"], {"f1": 0.5})
 
+    def test_bare_string_and_respelling_do_not_leak(self):
+        # docs/142: each of these leaked/confirmed before the fix.
+        self.assertFalse(validate_split("h1", ["h1"])["ok"])
+        self.assertFalse(validate_split(["x"], "h1")["ok"])
+        self.assertFalse(validate_split(["h\u200b1"], ["h1"])["ok"])
+        self.assertFalse(validate_split(["\uff48\uff11"], ["h1"])["ok"])
+        self.assertFalse(validate_split(["e\u0301"], ["\u00e9"])["ok"])
+        self.assertFalse(validate_split([None, True], ["h1"])["ok"])
+        self.assertFalse(validate_split([1.0], [1])["ok"])
+        reg = ClaimRegistry()
+        with self.assertRaises(ValueError):
+            reg.register("c", "h1")  # bare string, not per-character
+        reg.register("extractor-v2", ["h1"])
+        with self.assertRaises(ValueError):
+            reg.register("extractor\u200b-v2", ["h1"])
+        with self.assertRaises(ValueError):
+            reg.confirm("extractor-v2", ["h1"], {"f1": float("nan")})
+        self.assertEqual(
+            reg.confirm("extractor-v2", ["h1"], {"f1": 0.9}), {"f1": 0.9})
+        reg.claims["extractor-v2"]["confirmed"] = False  # copy only
+        with self.assertRaises(ValueError):
+            reg.confirm("extractor-v2", ["h1"], {"f1": 0.99})
+        with self.assertRaises(ValueError):
+            bonferroni({0.01: "a"})
+
 
 class HumanGoldTest(unittest.TestCase):
     def test_blind_strips_prediction(self):

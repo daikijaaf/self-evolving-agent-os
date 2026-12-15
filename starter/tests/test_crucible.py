@@ -244,6 +244,28 @@ class MassDisciplineTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 crucible.confirm_once(reg, "claim", ["h1"], "again")
 
+    def test_bare_string_and_respelling_do_not_leak(self):
+        # docs/142: same rules as modules/holdout_discipline.py.
+        self.assertFalse(crucible.validate_split("h1", ["h1"])["disjoint"])
+        self.assertFalse(
+            crucible.validate_split(["h\u200b1"], ["h1"])["disjoint"])
+        self.assertFalse(
+            crucible.validate_split(["\uff48\uff11"], ["h1"])["disjoint"])
+        with tempfile.TemporaryDirectory() as d:
+            reg = Register(os.path.join(d, "t.db"))
+            with self.assertRaises(ValueError):
+                crucible.register_claim(reg, "c", "h1")
+            crucible.register_claim(reg, "extractor-v2", ["h1"])
+            with self.assertRaises(ValueError):
+                crucible.register_claim(
+                    reg, "extractor\u200b-v2", ["h2"])  # same claim
+            with self.assertRaises(ValueError):
+                crucible.confirm_once(
+                    reg, "extractor-v2", ["h1"], {"f1": float("nan")})
+            out = crucible.confirm_once(
+                reg, "extractor-v2", ["h1"], {"f1": 0.9})
+            self.assertIn("0.9", out["result"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,3 +1,14 @@
+## 1.145.0
+- Holdout leakage integrity (docs/142): validate_split("h1",
+  ["h1"]) read disjoint (bare string per character), zero-width/
+  fullwidth/decomposed id spellings evaded overlap, a zero-width
+  claim key bought a second registration, {"f1": nan} confirmed,
+  and reg.claims mutation reset the one confirmation. Both
+  copies (modules + starter crucible): collection-of-str/int ids,
+  NFKC+format-strip identity, non-finite result refused without
+  consuming, registry state private with copy returns. Degrees
+  held soul 81 / vessel 90 / proof 31; Update, not Evolution.
+
 ## 1.144.0
 - Mind-rebuild gate integrity (docs/141): whitespace claim/
   evidence/counterargument/owner value, bool credibility and
