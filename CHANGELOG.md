@@ -1,3 +1,14 @@
+## 1.142.0
+- Dimension-frame proof-cap integrity (docs/139): writing a
+  DimensionReading(5.0, 5.0) directly into readings minted
+  proof_cap 25.0 and allowed claim strength 20; whitespace
+  evidence, bool/string values, felt=True, mutable DIM_IDS/
+  COUPLINGS and NaN-uncertainty activation all passed.
+  coordinate() now revalidates every reading, one finite
+  non-bool unit guard covers values/credibility/strength,
+  registries are read-only. Degrees held soul 81 / vessel 90 /
+  proof 31; Update, not Evolution.
+
 ## 1.141.0
 - Thinking-harness gate integrity (docs/138): whitespace-only
   evidence/counterargument was conclusion-eligible, cost_risk_time

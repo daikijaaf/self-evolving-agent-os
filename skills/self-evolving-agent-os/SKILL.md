@@ -869,3 +869,13 @@ raise, keys canonicalize NFKC+format-strip+casefold, non-text
 check raises TypeError. Paraphrase evasion remains undecided
 (tripwire, not semantics). Soul 81 / vessel 90 / proof 31
 held; Update, not Evolution.
+
+## Dimension-frame proof-cap integrity (v1.142, docs/139)
+coordinate() revalidates every reading: direct readings
+mutation (DimensionReading(5.0, 5.0)) minted proof_cap 25.0
+and allowed claim 20 before. Blank/non-text evidence,
+bool/string values, felt/conscious True, mutable DIM_IDS and
+COUPLINGS, NaN uncertainty reading calm, unanimous="no" all
+refuse now; one finite non-bool unit guard, registries
+read-only. Soul 81 / vessel 90 / proof 31 held; Update, not
+Evolution.

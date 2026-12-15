@@ -29,7 +29,9 @@ coverage x/20, per-axis value+credibility, weakest measured axis,
 and the proof cap. Claim strength may not exceed proof.
 """
 from __future__ import annotations
+import math
 from dataclasses import dataclass, field
+from types import MappingProxyType
 
 FRAME_NAME_JA = "20次元思考フレーム"
 FRAME_NAME_EN = "Twenty-Dimension Mind Frame"
@@ -97,11 +99,11 @@ DIMENSIONS = [
   "evidence,holdout,blind_labels,reproduced","weakest link caps every claim",
   "vessel size claimed as capability"),
 ]
-DIM_IDS = [d[0] for d in DIMENSIONS]
+DIM_IDS = tuple(d[0] for d in DIMENSIONS)
 
 # Declared couplings: pairs that move together in reality. Naming
 # them is the price of calling the rest dimensions.
-COUPLINGS = {
+COUPLINGS = MappingProxyType({
  ("credibility","uncertainty"): 0.7,
  ("credibility","proof"): 0.6,
  ("uncertainty","proof"): 0.5,
@@ -112,9 +114,34 @@ COUPLINGS = {
  ("memory_decay","credibility"): 0.4,
  ("prediction","proof"): 0.5,
  ("learning","prediction"): 0.4,
-}
+})
 
 def _clamp(x): return max(0.0, min(1.0, float(x)))
+
+def _unit(name, x):
+    """Finite non-bool number in [0,1]; bool/str/NaN are not a
+    measurement (docs/139)."""
+    if isinstance(x, bool) or not isinstance(x, (int, float)) \
+            or not math.isfinite(x) or not (0.0 <= x <= 1.0):
+        raise ValueError(f"{name} must be a finite number in [0,1]: {x!r}")
+    return float(x)
+
+def _validate_reading(dim, r):
+    if dim not in DIM_IDS:
+        raise ValueError(f"not a dimension: {dim!r} (facet? registry)")
+    if not isinstance(r, DimensionReading):
+        raise ValueError(f"{dim}: reading must be DimensionReading")
+    if r.value is not None:
+        _unit(f"{dim} value", r.value)
+        if not isinstance(r.evidence, str) or not r.evidence.strip():
+            raise ValueError(f"{dim}: value without evidence refused")
+    elif not isinstance(r.evidence, str):
+        raise ValueError(f"{dim}: evidence must be text")
+    _unit(f"{dim} credibility", r.credibility)
+    if r.source_ts is not None and (isinstance(r.source_ts, bool)
+            or not isinstance(r.source_ts, (int, float))
+            or not math.isfinite(r.source_ts)):
+        raise ValueError(f"{dim}: source_ts must be finite or None")
 
 @dataclass
 class DimensionReading:
@@ -130,22 +157,22 @@ class DimensionState:
     conscious: bool = False
 
     def set(self, dim, value, credibility, evidence="", source_ts=None):
-        if dim not in DIM_IDS:
-            raise ValueError(f"not a dimension: {dim} (facet? registry)")
-        if value is not None and not (0.0 <= float(value) <= 1.0):
-            raise ValueError(f"{dim} value out of [0,1]: {value}")
-        if not (0.0 <= float(credibility) <= 1.0):
-            raise ValueError(f"{dim} credibility out of [0,1]")
-        if value is not None and not evidence:
-            raise ValueError(f"{dim}: value without evidence refused")
-        self.readings[dim] = DimensionReading(
-            None if value is None else _clamp(value),
-            _clamp(credibility), evidence, source_ts)
+        reading = DimensionReading(
+            None if value is None else _unit(f"{dim} value", value),
+            _unit(f"{dim} credibility", credibility), evidence, source_ts)
+        _validate_reading(dim, reading)
+        self.readings[dim] = reading
         return self
 
     def coordinate(self) -> dict:
         """Measured coverage, per-axis state, weakest link, proof cap.
         No composite: components only, weakest caps the claim."""
+        if self.felt is not False or self.conscious is not False:
+            raise ValueError("pseudo organs are never felt/conscious")
+        if not isinstance(self.readings, dict):
+            raise ValueError("readings must be a dict")
+        for k, r in self.readings.items():
+            _validate_reading(k, r)
         measured = {k: r for k, r in self.readings.items()
                     if r.value is not None}
         proof = measured.get("proof")
@@ -173,10 +200,11 @@ class DimensionState:
                     "no composite score"}
 
     def claim_allowed(self, strength: float) -> dict:
+        strength = _unit("claim strength", strength)
         cap = self.coordinate()["proof_cap"]
-        return {"allowed": float(strength) <= cap + 1e-9,
+        return {"allowed": strength <= cap + 1e-9,
                 "strength": strength, "proof_cap": cap,
-                "status": ("within proof" if float(strength) <= cap + 1e-9
+                "status": ("within proof" if strength <= cap + 1e-9
                            else "weaken claim to proof_cap or measure proof")}
 
 def independence_audit() -> dict:
@@ -196,6 +224,21 @@ def activate(task, credibility=0.5, uncertainty=0.5, risk=0.5,
     """Which dimensions run for this task, priced dynamically.
     Core axes always run; expensive axes activate on trigger;
     dormant axes are named with reason (cost discipline)."""
+    if not isinstance(task, str) or not task.strip():
+        raise ValueError("task must be non-blank text")
+    credibility = _unit("credibility", credibility)
+    uncertainty = _unit("uncertainty", uncertainty)
+    risk = _unit("risk", risk)
+    impact = _unit("impact", impact)
+    if isinstance(time_budget, bool) \
+            or not isinstance(time_budget, (int, float)) \
+            or not math.isfinite(time_budget) or time_budget <= 0:
+        raise ValueError("time_budget must be finite and > 0")
+    if isinstance(stuck_cycles, bool) \
+            or not isinstance(stuck_cycles, int) or stuck_cycles < 0:
+        raise ValueError("stuck_cycles must be a non-negative int")
+    if not isinstance(unanimous, bool):
+        raise ValueError("unanimous must be an exact bool")
     core = ["vertical_depth","lateral_jump","credibility",
             "uncertainty","impact","cost","risk","proof"]
     active = list(core)

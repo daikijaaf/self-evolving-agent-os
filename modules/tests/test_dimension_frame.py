@@ -1,7 +1,8 @@
 import sys, unittest
 sys.path.insert(0, ".")
-from modules.dimension_frame import (DIMENSIONS, DIM_IDS, DimensionState,
-    independence_audit, activate, frame_plan, from_pseudo)
+from modules.dimension_frame import (COUPLINGS, DIMENSIONS, DIM_IDS,
+    DimensionReading, DimensionState, independence_audit, activate,
+    frame_plan, from_pseudo)
 from modules.pseudo_embodiment import PseudoBody, PseudoEmotion, OwnerLink
 
 class TestDimensionFrame(unittest.TestCase):
@@ -64,6 +65,47 @@ class TestDimensionFrame(unittest.TestCase):
         c = st.coordinate()
         self.assertEqual(c["measured"], "4/20")
         self.assertIsNotNone(c["axes"]["emotion_state"]["value"])
+
+    def test_degenerate_shapes_refused(self):
+        # docs/139: bool/str values, blank evidence, direct readings
+        # mutation minting proof_cap, felt=True, mutable registries.
+        for v in (True, "0.9", float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                DimensionState().set("proof", v, 1.0, "e")
+            with self.assertRaises(ValueError):
+                DimensionState().set("proof", 0.9, v, "e")
+        with self.assertRaises(ValueError):
+            DimensionState().set("proof", 0.9, 1.0, "   ")
+        with self.assertRaises(ValueError):
+            DimensionState().set("proof", 0.9, 1.0, 123)
+        st = DimensionState()
+        st.readings["proof"] = DimensionReading(5.0, 5.0, "")
+        with self.assertRaises(ValueError):
+            st.coordinate()
+        with self.assertRaises(ValueError):
+            st.claim_allowed(20)
+        st = DimensionState()
+        st.readings["bogus"] = DimensionReading(1.0, 1.0, "e")
+        with self.assertRaises(ValueError):
+            st.coordinate()
+        st = DimensionState(); st.felt = True
+        with self.assertRaises(ValueError):
+            st.coordinate()
+        ok = DimensionState().set("proof", 0.31, 1.0, "e")
+        for bad in (float("nan"), -5, "0.1", True):
+            with self.assertRaises(ValueError):
+                ok.claim_allowed(bad)
+        with self.assertRaises(TypeError):
+            COUPLINGS[("credibility", "proof")] = 0.0
+        with self.assertRaises(AttributeError):
+            DIM_IDS.append("proof2")
+        for kw in ({"uncertainty": float("nan")}, {"unanimous": "no"},
+                   {"stuck_cycles": "2"}, {"risk": "high"},
+                   {"time_budget": 0}):
+            with self.assertRaises(ValueError):
+                activate("t", **kw)
+        with self.assertRaises(ValueError):
+            activate("")
 
 if __name__ == "__main__":
     unittest.main()
