@@ -1,3 +1,52 @@
+## 1.159.0
+- Human-dimensions registry integrity (docs/157): "JA"/fullwidth/
+  zero-width language spellings switched classify_kind off and read
+  ("none", 0.4); blank/None text and unknown language read the same
+  measured none; gap_candidates iterated a bare string per
+  character; LANGS/DIMENSIONS/KIND_MARKERS were rewritable
+  in-process. Canonical identity, unmeasured raises, registries
+  recursively frozen. VERSION/CHANGELOG reconciled: entries
+  1.147.0-1.158.0 below reconstructed from commit subjects/docs
+  (file still read 1.146.0 while commits claimed v1.158.0).
+  Degrees held soul 81 / vessel 90 / proof 31; Update.
+
+## 1.158.0
+- Professional numeric integrity (docs/156).
+
+## 1.157.0
+- Registry/lifecycle/scheduler integrity (docs/155).
+
+## 1.156.0
+- Scale capacity integrity (docs/154).
+
+## 1.155.0
+- Credibility temporal integrity (docs/153).
+
+## 1.154.0
+- Human-likeness guard integrity (docs/152).
+
+## 1.153.0
+- Long-horizon governance integrity (docs/151).
+
+## 1.152.0
+- Opinion-gate integrity (docs/150).
+
+## 1.151.0
+- Pseudo-embodiment gate integrity (docs/149).
+
+## 1.150.0
+- Consent gate integrity (docs/148).
+
+## 1.149.0
+- Calibration gap integrity (docs/147).
+
+## 1.148.0
+- User model scale / neural real-data training + calibration
+  (docs/145, docs/146; both commits claimed v1.148.0).
+
+## 1.147.0
+- User model confidence/time-context/graph (docs/144).
+
 ## 1.146.0
 - Psych gate integrity (docs/143): check_intervention allowed
   "Guilt" / fullwidth guilt / "urgency pressure" / None;

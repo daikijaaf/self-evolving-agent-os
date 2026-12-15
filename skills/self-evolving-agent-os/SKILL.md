@@ -1007,3 +1007,14 @@ non-bool guard at every numeric entry point in professional.py;
 probability [0,1], risk [1,5], rate > -1, irr sign change or None,
 missing None/"" still skipped in stats. Gate hardening = detached
 accumulation (docs/87/88), not phase progress; proof 31 held; Update.
+
+## Human-dimensions registry integrity (v1.159, docs/157)
+Canonical identity (NFKC + format-strip + casefold) for language,
+country and gap labels: "JA"/fullwidth/zero-width no longer switch
+classify_kind off or manufacture gap candidates; blank/non-text/
+unknown-language raise instead of a measured ("none", 0.4);
+bare-string observed labels raise; registries (incl. the
+self-declared-only DIMENSIONS contract) recursively frozen.
+VERSION/CHANGELOG reconciled from 1.146.0 to the claimed line.
+Gate hardening = detached accumulation (docs/87/88), not phase
+progress; proof 31 held; Update, not Evolution.

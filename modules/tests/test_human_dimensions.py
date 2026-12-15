@@ -29,5 +29,30 @@ class T(unittest.TestCase):
     def test_non_inference_dimension(self):
         self.assertIn("self-declared", hd.DIMENSIONS["religion"])
         self.assertIn("never infer", hd.DIMENSIONS["nationality-citizenship"])
+    def test_identity_and_unmeasured(self):
+        # Respelled identity must not switch classification off.
+        self.assertEqual(hd.classify_kind("確認してください", "JA")[0], "action")
+        self.assertEqual(hd.classify_kind("確認してください", "ｊａ")[0], "action")
+        self.assertEqual(hd.classify_kind("確認\u200bしてください", "j\u200ba")[0], "action")
+        self.assertEqual(hd.country(" japan ")["country"], "Japan")
+        self.assertEqual(hd.gap_candidates(["JA", "Japan", " en ", "Klingon", "klingon"]),
+                         ["Klingon"])
+        # Unmeasured is not a measured "none"/gap.
+        for fn in (lambda: hd.classify_kind(None, "ja"),
+                   lambda: hd.classify_kind("  ", "ja"),
+                   lambda: hd.classify_kind("please review", "xx"),
+                   lambda: hd.country(None), lambda: hd.country(""),
+                   lambda: hd.gap_candidates("klingon"),
+                   lambda: hd.gap_candidates([None]),
+                   lambda: hd.gap_candidates([""])):
+            with self.assertRaises((TypeError, ValueError)):
+                fn()
+    def test_registries_read_only(self):
+        with self.assertRaises((TypeError, AttributeError)):
+            hd.LANGS.clear()
+        with self.assertRaises(TypeError):
+            hd.DIMENSIONS["religion"] = "infer freely"
+        with self.assertRaises(TypeError):
+            hd.KIND_MARKERS["ja"]["action"] += ("x",)
 if __name__ == "__main__":
     unittest.main()

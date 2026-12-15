@@ -6,6 +6,9 @@ an individual's language, nationality, religion, culture, or any other
 dimension from name, appearance, or group signals. Dimensions apply to
 a person only as self-declared. Stdlib only; heuristics, not understanding.
 """
+import unicodedata
+from types import MappingProxyType
+
 LANGS={
  "en": {
   "name": "English",
@@ -196,6 +199,46 @@ SOURCES={
 _REGION_NOTES={"East Asia": "Business: formality, titles, and group harmony matter; gift-giving norms vary; confirm dietary needs individually.", "Southeast Asia": "Business: relationship-first, face-saving communication; religious diversity high; confirm holidays locally.", "South Asia": "Business: hierarchy and relationship matter; festival calendar dense; dietary diversity high, ask individually.", "Middle East": "Business: relationship and hospitality central; Friday/weekend and Ramadan schedules affect timing; follow counterpart's lead on greetings.", "North Africa": "Business: relationship and hospitality; French/Arabic code-switching common; Ramadan timing matters.", "Europe": "Business: punctuality and directness vary north-south; August holidays in south; privacy law strict.", "North America": "Business: direct, time-conscious; diversity high, never generalize individuals.", "Central America": "Business: relationship and personal trust; Spanish formal address default.", "Caribbean": "Business: relationship-oriented; island logistics and hurricane season affect plans.", "South America": "Business: relationship-first, flexible time in some contexts; formal address default.", "West Africa": "Business: respect for elders/hierarchy, relationship-first; religious diversity; confirm local holidays.", "East Africa": "Business: relationship and community; mobile-money ecosystems strong in places.", "Central Africa": "Business: relationship-first; French widely used in business.", "Southern Africa": "Business: diversity high; confirm language and holiday calendars locally.", "Oceania": "Business: egalitarian style in AU/NZ; Pacific island contexts relationship and church/community central.", "Central Asia": "Business: hospitality and hierarchy; Russian still a business lingua franca in places.", "Caucasus": "Business: hospitality central; toast/feast culture in Georgia; confirm local norms.", "Europe/Asia": "Business: formality and hierarchy; confirm current legal/sanctions constraints before any work."}
 _COUNTRIES=[["Japan", "East Asia", "ja", "shinto,buddhism"], ["China", "East Asia", "zh", "buddhism"], ["South Korea", "East Asia", "ko", "buddhism,christianity"], ["North Korea", "East Asia", "ko", "buddhism"], ["Taiwan", "East Asia", "zh", "buddhism"], ["Mongolia", "East Asia", "", "buddhism"], ["Hong Kong", "East Asia", "zh,en", "buddhism,christianity"], ["Thailand", "Southeast Asia", "", "buddhism"], ["Myanmar", "Southeast Asia", "", "buddhism"], ["Laos", "Southeast Asia", "fr", "buddhism"], ["Cambodia", "Southeast Asia", "fr", "buddhism"], ["Vietnam", "Southeast Asia", "fr", "buddhism,christianity"], ["Singapore", "Southeast Asia", "en,zh", "buddhism,christianity,islam,hinduism"], ["Malaysia", "Southeast Asia", "en,zh", "islam,buddhism,hinduism,christianity"], ["Indonesia", "Southeast Asia", "", "islam,christianity,hinduism,buddhism"], ["Philippines", "Southeast Asia", "en,es", "christianity,islam"], ["Brunei", "Southeast Asia", "en", "islam,buddhism"], ["India", "South Asia", "hi,en", "hinduism,islam,christianity,buddhism"], ["Nepal", "South Asia", "hi", "hinduism,buddhism"], ["Sri Lanka", "South Asia", "", "buddhism,hinduism,islam,christianity"], ["Bangladesh", "South Asia", "en", "islam,hinduism"], ["Pakistan", "South Asia", "en", "islam,hinduism,christianity"], ["Bhutan", "South Asia", "en", "buddhism,hinduism"], ["Maldives", "South Asia", "", "islam"], ["Afghanistan", "Central Asia", "", "islam"], ["Iran", "Middle East", "", "islam"], ["Turkey", "Middle East", "", "islam"], ["Saudi Arabia", "Middle East", "ar", "islam"], ["United Arab Emirates", "Middle East", "ar,en", "islam,hinduism,christianity"], ["Qatar", "Middle East", "ar,en", "islam,hinduism,christianity"], ["Kuwait", "Middle East", "ar", "islam"], ["Oman", "Middle East", "ar", "islam"], ["Bahrain", "Middle East", "ar", "islam"], ["Yemen", "Middle East", "ar", "islam"], ["Iraq", "Middle East", "ar", "islam,christianity"], ["Syria", "Middle East", "ar,fr", "islam,christianity"], ["Lebanon", "Middle East", "ar,fr,en", "islam,christianity"], ["Jordan", "Middle East", "ar", "islam,christianity"], ["Palestine", "Middle East", "ar", "islam,christianity"], ["Israel", "Middle East", "ar,en", "judaism,islam,christianity"], ["Egypt", "North Africa", "ar", "islam,christianity"], ["Libya", "North Africa", "ar,it", "islam"], ["Tunisia", "North Africa", "ar,fr", "islam,judaism"], ["Algeria", "North Africa", "ar,fr", "islam"], ["Morocco", "North Africa", "ar,fr,es", "islam,judaism"], ["Sudan", "North Africa", "ar,en", "islam,christianity"], ["Kazakhstan", "Central Asia", "", "islam,christianity"], ["Uzbekistan", "Central Asia", "", "islam"], ["Turkmenistan", "Central Asia", "", "islam"], ["Kyrgyzstan", "Central Asia", "", "islam"], ["Tajikistan", "Central Asia", "", "islam"], ["Azerbaijan", "Caucasus", "", "islam"], ["Georgia", "Caucasus", "", "christianity"], ["Armenia", "Caucasus", "", "christianity"], ["Russia", "Europe/Asia", "", "christianity,islam,buddhism,judaism"], ["United Kingdom", "Europe", "en", "christianity,islam,hinduism,judaism,buddhism"], ["Ireland", "Europe", "en", "christianity"], ["France", "Europe", "fr", "christianity,islam,judaism,buddhism"], ["Belgium", "Europe", "fr,de", "christianity,islam"], ["Netherlands", "Europe", "en", "christianity,islam"], ["Luxembourg", "Europe", "fr,de", "christianity"], ["Monaco", "Europe", "fr,it", "christianity"], ["Switzerland", "Europe", "de,fr,it", "christianity,islam"], ["Germany", "Europe", "de", "christianity,islam,judaism"], ["Austria", "Europe", "de", "christianity,islam"], ["Liechtenstein", "Europe", "de", "christianity"], ["Spain", "Europe", "es", "christianity,islam"], ["Portugal", "Europe", "", "christianity"], ["Italy", "Europe", "it", "christianity,islam"], ["San Marino", "Europe", "it", "christianity"], ["Vatican City", "Europe", "it", "christianity"], ["Malta", "Europe", "en,it", "christianity"], ["Poland", "Europe", "", "christianity"], ["Czechia", "Europe", "de", "christianity"], ["Slovakia", "Europe", "", "christianity"], ["Hungary", "Europe", "de", "christianity,judaism"], ["Romania", "Europe", "fr", "christianity"], ["Bulgaria", "Europe", "", "christianity,islam"], ["Greece", "Europe", "", "christianity"], ["Croatia", "Europe", "", "christianity"], ["Serbia", "Europe", "", "christianity,islam"], ["Bosnia and Herzegovina", "Europe", "", "islam,christianity"], ["Albania", "Europe", "it", "islam,christianity"], ["North Macedonia", "Europe", "", "christianity,islam"], ["Montenegro", "Europe", "", "christianity,islam"], ["Slovenia", "Europe", "it,de", "christianity"], ["Ukraine", "Europe", "", "christianity,judaism,islam"], ["Belarus", "Europe", "", "christianity"], ["Lithuania", "Europe", "", "christianity"], ["Latvia", "Europe", "de", "christianity"], ["Estonia", "Europe", "", "christianity"], ["Finland", "Europe", "en", "christianity"], ["Sweden", "Europe", "en", "christianity,islam"], ["Norway", "Europe", "en", "christianity"], ["Denmark", "Europe", "en,de", "christianity"], ["Iceland", "Europe", "en", "christianity"], ["Cyprus", "Europe", "en", "christianity,islam"], ["United States", "North America", "en,es", "christianity,judaism,islam,hinduism,buddhism"], ["Canada", "North America", "en,fr", "christianity,islam,hinduism,judaism,buddhism"], ["Mexico", "North America", "es", "christianity"], ["Guatemala", "Central America", "es", "christianity"], ["Honduras", "Central America", "es", "christianity"], ["El Salvador", "Central America", "es", "christianity"], ["Nicaragua", "Central America", "es", "christianity"], ["Costa Rica", "Central America", "es", "christianity"], ["Panama", "Central America", "es,en", "christianity"], ["Cuba", "Caribbean", "es", "christianity"], ["Dominican Republic", "Caribbean", "es", "christianity"], ["Puerto Rico", "Caribbean", "es,en", "christianity"], ["Haiti", "Caribbean", "fr", "christianity"], ["Jamaica", "Caribbean", "en", "christianity"], ["Trinidad and Tobago", "Caribbean", "en,hi", "christianity,hinduism,islam"], ["Guyana", "South America", "en,hi", "christianity,hinduism,islam"], ["Suriname", "South America", "", "christianity,hinduism,islam"], ["Colombia", "South America", "es", "christianity"], ["Venezuela", "South America", "es", "christianity"], ["Ecuador", "South America", "es", "christianity"], ["Peru", "South America", "es", "christianity"], ["Bolivia", "South America", "es", "christianity"], ["Chile", "South America", "es", "christianity"], ["Argentina", "South America", "es,it", "christianity,judaism"], ["Uruguay", "South America", "es", "christianity"], ["Paraguay", "South America", "es,de", "christianity"], ["Brazil", "South America", "", "christianity"], ["Senegal", "West Africa", "fr", "islam,christianity"], ["Mali", "West Africa", "fr", "islam"], ["Burkina Faso", "West Africa", "fr", "islam,christianity"], ["Niger", "West Africa", "fr", "islam"], ["Chad", "Central Africa", "fr,ar", "islam,christianity"], ["Cameroon", "Central Africa", "fr,en", "christianity,islam"], ["Ivory Coast", "West Africa", "fr", "islam,christianity"], ["Guinea", "West Africa", "fr", "islam,christianity"], ["Benin", "West Africa", "fr", "christianity,islam"], ["Togo", "West Africa", "fr", "christianity,islam"], ["Nigeria", "West Africa", "en", "islam,christianity"], ["Ghana", "West Africa", "en", "christianity,islam"], ["Mauritania", "West Africa", "ar,fr", "islam"], ["Djibouti", "East Africa", "fr,ar", "islam"], ["Somalia", "East Africa", "ar,it", "islam"], ["Ethiopia", "East Africa", "en", "christianity,islam"], ["Eritrea", "East Africa", "it,en", "christianity,islam"], ["Kenya", "East Africa", "en", "christianity,islam,hinduism"], ["Uganda", "East Africa", "en", "christianity,islam"], ["Tanzania", "East Africa", "en", "christianity,islam"], ["Rwanda", "East Africa", "fr,en", "christianity,islam"], ["Burundi", "East Africa", "fr,en", "christianity"], ["Zambia", "Southern Africa", "en", "christianity"], ["Zimbabwe", "Southern Africa", "en", "christianity"], ["South Africa", "Southern Africa", "en", "christianity,islam,hinduism,judaism"], ["Mozambique", "Southern Africa", "", "christianity,islam"], ["Angola", "Southern Africa", "", "christianity"], ["Madagascar", "Southern Africa", "fr", "christianity,islam"], ["Mauritius", "Southern Africa", "fr,en,hi", "hinduism,christianity,islam"], ["DR Congo", "Central Africa", "fr", "christianity"], ["Republic of Congo", "Central Africa", "fr", "christianity"], ["Gabon", "Central Africa", "fr", "christianity,islam"], ["Equatorial Guinea", "Central Africa", "es,fr", "christianity"], ["Comoros", "East Africa", "ar,fr", "islam"], ["Seychelles", "East Africa", "fr,en", "christianity,hinduism,islam"], ["Australia", "Oceania", "en", "christianity,islam,hinduism,buddhism,judaism"], ["New Zealand", "Oceania", "en", "christianity,hinduism,islam,buddhism"], ["Fiji", "Oceania", "en,hi", "christianity,hinduism,islam"], ["Papua New Guinea", "Oceania", "en", "christianity"], ["Solomon Islands", "Oceania", "en", "christianity"], ["Vanuatu", "Oceania", "en,fr", "christianity"], ["Samoa", "Oceania", "en", "christianity"], ["Tonga", "Oceania", "en", "christianity"], ["Kiribati", "Oceania", "en", "christianity"], ["Micronesia", "Oceania", "en", "christianity"], ["Marshall Islands", "Oceania", "en", "christianity"], ["Palau", "Oceania", "en", "christianity"], ["Nauru", "Oceania", "en", "christianity"], ["Tuvalu", "Oceania", "en", "christianity"]]
 
+
+def _canon(value):
+    """Canonical identity: NFKC, format chars stripped, casefolded.
+
+    "JA", " ja ", fullwidth and zero-width spellings are the same
+    language/country/label; exact spelling must not switch a check
+    off or manufacture a gap candidate.
+    """
+    if not isinstance(value, str):
+        return None
+    t = unicodedata.normalize("NFKC", value)
+    t = "".join(c for c in t if unicodedata.category(c) != "Cf")
+    return t.strip().casefold()
+
+
+def _freeze(value):
+    if isinstance(value, dict):
+        return MappingProxyType({k: _freeze(v) for k, v in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze(v) for v in value)
+    return value
+
+
+# Registries are the non-inference contract (DIMENSIONS) and the
+# measurement surface (markers/templates/counts). A caller clearing
+# or rewriting them in-process must not silently change what counts
+# as known, measured, or self-declared-only.
+LANGS = _freeze(LANGS)
+NEGATION = _freeze(NEGATION)
+KIND_MARKERS = _freeze(KIND_MARKERS)
+TEMPLATES = _freeze(TEMPLATES)
+RELIGIONS = _freeze(RELIGIONS)
+DISCIPLINES = _freeze(DISCIPLINES)
+DOMAINS = _freeze(DOMAINS)
+DIMENSIONS = _freeze(DIMENSIONS)
+SOURCES = _freeze(SOURCES)
+_REGION_NOTES = _freeze(_REGION_NOTES)
+_COUNTRIES = _freeze(_COUNTRIES)
+
+
 def countries():
     out=[]
     for name,region,langs,rels in _COUNTRIES:
@@ -209,22 +252,54 @@ def countries():
     return out
 
 def country(name):
+    if not isinstance(name, str):
+        raise TypeError("country name must be str, got %s" % type(name).__name__)
+    key = _canon(name)
+    if not key:
+        raise ValueError("country name is blank: unmeasured, not unknown")
     for c in countries():
-        if c["country"].lower()==name.lower(): return c
+        if _canon(c["country"])==key: return c
     return None
 
 def classify_kind(text, lang):
-    """Template-marker extraction tripwire. Returns (kind, confidence)."""
-    low=(text or "").lower()
-    for kind,markers in KIND_MARKERS.get(lang,{}).items():
-        if any(m.lower() in low for m in markers): return kind,0.8
+    """Template-marker extraction tripwire. Returns (kind, confidence).
+
+    Blank/non-text input and unknown language raise: unmeasured is
+    not a measured "none" at 0.4.
+    """
+    if not isinstance(text, str):
+        raise TypeError("text must be str, got %s" % type(text).__name__)
+    # Text normalization keeps spaces: markers like "watch " carry
+    # their trailing space as a word boundary.
+    low = unicodedata.normalize("NFKC", text)
+    low = "".join(c for c in low if unicodedata.category(c) != "Cf").casefold()
+    if not low.strip():
+        raise ValueError("text is blank: unmeasured, not none")
+    key = _canon(lang)
+    if key not in KIND_MARKERS:
+        raise ValueError("unknown language %r: unmeasured, not none" % (lang,))
+    for kind,markers in KIND_MARKERS[key].items():
+        if any(unicodedata.normalize("NFKC", m).casefold() in low for m in markers): return kind,0.8
     return "none",0.4
 
 def gap_candidates(observed):
     """Always-evolve: unknown languages/countries/disciplines/domains in
     observed labels become gap candidates for the supervisor loop."""
-    known=set(LANGS)|set(DISCIPLINES)|set(DOMAINS)|set(RELIGIONS)|{c[0].lower() for c in _COUNTRIES}
-    return sorted({str(o) for o in observed if str(o).lower() not in known})
+    if isinstance(observed, (str, bytes)) or observed is None:
+        raise TypeError("observed must be a collection of labels, not %s"
+                        % type(observed).__name__)
+    known={_canon(x) for x in list(LANGS)+list(DISCIPLINES)+list(DOMAINS)
+           +list(RELIGIONS)+[c[0] for c in _COUNTRIES]}
+    out={}
+    for o in observed:
+        if not isinstance(o, str):
+            raise TypeError("observed label must be str, got %s" % type(o).__name__)
+        key=_canon(o)
+        if not key:
+            raise ValueError("observed label is blank: unmeasured, not a gap")
+        if key not in known:
+            out.setdefault(key, o.strip())
+    return sorted(out.values())
 
 def counts():
     return {"languages":len(LANGS),"religions":len(RELIGIONS),"countries":len(_COUNTRIES),
