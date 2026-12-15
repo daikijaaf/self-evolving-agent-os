@@ -182,5 +182,86 @@ class InstallerCostTests(unittest.TestCase):
         self.assertAlmostEqual(r["estimate_calibration_error"], 0.05)
 
 
+class DegenerateIntegrityTests(unittest.TestCase):
+    """docs/158: degenerate shapes must fail closed, never claim."""
+
+    def test_sandbox_policy_and_argv(self):
+        for kw in ({"allowed_programs": "python3"},
+                   {"env_allowlist": "PATH"},
+                   {"timeout_seconds": float("nan")},
+                   {"timeout_seconds": -1}, {"memory_mb": -1},
+                   {"cpu_seconds": True}, {"max_output_bytes": 0}):
+            with self.assertRaises(ValueError, msg=str(kw)):
+                SandboxPolicy(**kw)
+        self.assertFalse(run_sandboxed("python3")["ok"])
+        self.assertFalse(run_sandboxed(["python3", 123])["ok"])
+        self.assertFalse(run_sandboxed(
+            ["py", "-c", "print(1)"],
+            SandboxPolicy(allowed_programs=("python3",)))["ok"])
+
+    def test_escrow_and_shamir(self):
+        with self.assertRaises(ValueError):
+            shamir_split(b"ab", True, 3)
+        with self.assertRaises(ValueError):
+            shamir_split(b"", 2, 3)
+        with self.assertRaises(ValueError):
+            shamir_reconstruct([b"\x00secret"])
+        with self.assertRaises(ValueError):
+            shamir_reconstruct([b"\x01\x02\x03", b"\x02\x04"])
+        with self.assertRaises(ValueError):
+            Escrow(b"s", 2, ["h1", "h1", "h2"], expires_at=100)
+        with self.assertRaises(ValueError):
+            Escrow(b"s", 2, ["h1", "h2"], expires_at=float("nan"))
+        esc = Escrow(b"topsecret", 2, ["h1", "h2", "h3"], expires_at=100)
+        esc.approve("h1"); esc.approve("h2")
+        same = {"h1": esc.share_for("h1"), "h2": esc.share_for("h1")}
+        self.assertFalse(esc.reconstruct(same, now=1)["ok"])
+        good = {h: esc.share_for(h) for h in ("h1", "h2")}
+        self.assertFalse(esc.reconstruct(good, now=float("nan"))["ok"])
+        self.assertTrue(esc.reconstruct(good, now=1)["ok"])
+
+    def test_raft_and_transport(self):
+        with self.assertRaises(ValueError):
+            LoopbackTransport(b"")
+        t = LoopbackTransport(b"k" * 32)
+        with self.assertRaises(ValueError):
+            RaftLite(["a", "a", "b"], t)
+        raft, _ = RaftLite(["a", "b", "c"], t), t
+        self.assertFalse(raft.elect("zzz"))
+        self.assertEqual(t.drain("zzz"), [])
+
+    def test_signing_trust_and_identity_key(self):
+        with self.assertRaises(ValueError):
+            ed25519_keypair(b"")
+        with self.assertRaises(ValueError):
+            ed25519_keypair(b"s")
+        seed, public = ed25519_keypair(b"s" * 32)
+        signed = sign_skill_manifest(seed, {"name": "x"})
+        self.assertFalse(verify_skill_manifest(
+            signed, trusted_public_hex="")["ok"])
+        self.assertTrue(verify_skill_manifest(
+            signed, trusted_public_hex=public.hex().upper())["ok"])
+        # Identity public key (y=1): forged R=[S]B verified before.
+        from modules.vessel_hardening import (
+            _B, _ed_encode_point, _ed_scalarmult)
+        ident = _ed_encode_point((0, 1))
+        s_val = 12345
+        forged = (_ed_encode_point(_ed_scalarmult(_B, s_val))
+                  + s_val.to_bytes(32, "little"))
+        self.assertFalse(ed25519_verify(ident, b"anything", forged))
+
+    def test_cost_and_installer(self):
+        m = CostMeter()
+        for args in (("r", -1, 0, 1.0, True), ("r", 1, 0, float("nan"),
+                     True), ("r", 1, 0, 1.0, "no"),
+                     ("r", 1, 0, 1.0, True)):
+            kw = {"price_per_1k": -1} if args[1] == 1 and args[4] is True \
+                and args[3] == 1.0 else {}
+            with self.assertRaises(ValueError, msg=str(args)):
+                m.record(*args, **kw)
+        self.assertFalse(verify_install(".", python_version="3.11")["ok"])
+        self.assertFalse(verify_install(None)["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()

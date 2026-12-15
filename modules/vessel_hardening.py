@@ -60,6 +60,26 @@ class SandboxPolicy:
     max_output_bytes: int = 65536
     env_allowlist: tuple = ("PATH", "LANG", "LC_ALL", "TZ")
 
+    def __post_init__(self):
+        # A bare string allowlist made membership a substring test
+        # ("py" in "python3"), so unlisted programs passed; NaN or
+        # negative bounds silently disabled the resource limits.
+        for name in ("allowed_programs", "env_allowlist"):
+            val = getattr(self, name)
+            if (not isinstance(val, tuple) or not val
+                    or any(not isinstance(v, str) or not v for v in val)):
+                raise ValueError(f"{name} must be a non-empty tuple of str")
+        if (isinstance(self.timeout_seconds, bool)
+                or not isinstance(self.timeout_seconds, (int, float))
+                or not math.isfinite(self.timeout_seconds)
+                or self.timeout_seconds <= 0):
+            raise ValueError("timeout_seconds must be finite and > 0")
+        for name in ("cpu_seconds", "memory_mb", "file_size_mb",
+                     "max_output_bytes"):
+            val = getattr(self, name)
+            if isinstance(val, bool) or not isinstance(val, int) or val < 1:
+                raise ValueError(f"{name} must be an int >= 1")
+
 
 def _rlimit_preexec(policy: SandboxPolicy):
     def apply():
@@ -81,8 +101,9 @@ def _rlimit_preexec(policy: SandboxPolicy):
 def run_sandboxed(argv, policy: SandboxPolicy = SandboxPolicy()) -> dict:
     """Run argv under policy. Never shell. Returns result dict; refusal
     is a result, not an exception, so callers must check ``ok``."""
-    if not argv or not isinstance(argv[0], str):
-        return {"ok": False, "refused": "empty argv"}
+    if (not isinstance(argv, (list, tuple)) or not argv
+            or any(not isinstance(a, str) or not a for a in argv)):
+        return {"ok": False, "refused": "argv must be non-empty strings"}
     prog = os.path.basename(argv[0])
     if prog not in policy.allowed_programs:
         return {"ok": False, "refused": f"program {prog!r} not allowlisted"}
@@ -97,6 +118,9 @@ def run_sandboxed(argv, policy: SandboxPolicy = SandboxPolicy()) -> dict:
                 preexec_fn=_rlimit_preexec(policy) if os.name == "posix" else None)
         except subprocess.TimeoutExpired:
             return {"ok": False, "refused": "timeout",
+                    "seconds": round(time.monotonic() - started, 3)}
+        except OSError as exc:
+            return {"ok": False, "refused": f"cannot start: {exc}",
                     "seconds": round(time.monotonic() - started, 3)}
     out = proc.stdout[:policy.max_output_bytes]
     err = proc.stderr[:policy.max_output_bytes]
@@ -121,11 +145,15 @@ class LoopbackTransport:
     """Signed in-process transport with partition simulation."""
 
     def __init__(self, key: bytes):
+        if not isinstance(key, bytes) or len(key) < 16:
+            raise ValueError("transport key must be bytes, >= 16 bytes")
         self.key = key
         self.inboxes: dict[str, list] = {}
         self.partitions: list[set] = []  # groups that can talk internally
 
     def register(self, node: str):
+        if not isinstance(node, str) or not node:
+            raise ValueError("node must be a non-empty str")
         self.inboxes.setdefault(node, [])
 
     def partition(self, groups):
@@ -148,6 +176,8 @@ class LoopbackTransport:
         return True
 
     def drain(self, node) -> list:
+        if node not in self.inboxes:
+            return []
         out, self.inboxes[node] = self.inboxes[node], []
         verified = []
         for env in out:
@@ -166,6 +196,12 @@ class RaftLite:
     """
 
     def __init__(self, node_ids, transport: LoopbackTransport):
+        # Duplicate ids collapsed in the dict, shrinking the quorum
+        # denominator below the claimed cluster size.
+        if (not isinstance(node_ids, (list, tuple)) or not node_ids
+                or any(not isinstance(n, str) or not n for n in node_ids)
+                or len(set(node_ids)) != len(node_ids)):
+            raise ValueError("node_ids must be unique non-empty strings")
         self.nodes = {n: {"term": 0, "voted_for": None, "log": [],
                           "commit_index": -1, "role": "follower"}
                       for n in node_ids}
@@ -179,6 +215,8 @@ class RaftLite:
         return len(self.nodes) // 2 + 1
 
     def elect(self, candidate) -> bool:
+        if candidate not in self.nodes:
+            return False
         st = self.nodes[candidate]
         st["term"] += 1
         st["voted_for"] = candidate
@@ -261,8 +299,12 @@ def _div(a, b):
 
 def shamir_split(secret: bytes, k: int, n: int) -> list:
     """k-of-n shares. Each share: bytes([x]) + y-values per secret byte."""
-    if not (1 <= k <= n <= 255):
-        raise ValueError("need 1 <= k <= n <= 255")
+    # k=True is k=1: every share was the plaintext secret.
+    if (not isinstance(secret, bytes) or not secret
+            or isinstance(k, bool) or not isinstance(k, int)
+            or isinstance(n, bool) or not isinstance(n, int)
+            or not (1 <= k <= n <= 255)):
+        raise ValueError("need non-empty bytes secret, int 1 <= k <= n <= 255")
     shares = [bytearray([x]) for x in range(1, n + 1)]
     for byte in secret:
         coeffs = [byte] + [secrets.randbelow(256) for _ in range(k - 1)]
@@ -276,9 +318,14 @@ def shamir_split(secret: bytes, k: int, n: int) -> list:
 
 
 def shamir_reconstruct(shares) -> bytes:
-    if not shares:
-        raise ValueError("no shares")
+    # x=0 is not a share: its y-values are the secret bytes verbatim.
+    if (not isinstance(shares, (list, tuple)) or not shares
+            or any(not isinstance(s, bytes) or len(s) < 2 for s in shares)
+            or len({len(s) for s in shares}) != 1):
+        raise ValueError("shares must be equal-length bytes, len >= 2")
     xs = [s[0] for s in shares]
+    if 0 in xs:
+        raise ValueError("share x=0 is the secret, not a share")
     if len(set(xs)) != len(xs):
         raise ValueError("duplicate share x")
     length = len(shares[0]) - 1
@@ -301,6 +348,18 @@ class Escrow:
     """k-of-n escrow with expiry and distinct-approver quorum."""
 
     def __init__(self, secret: bytes, k: int, holders, expires_at: float):
+        # Duplicate holders collapsed in the share dict while the
+        # holder list still claimed n; NaN expiry never expired.
+        if (not isinstance(holders, (list, tuple)) or not holders
+                or any(not isinstance(h, str) or not h for h in holders)
+                or len(set(holders)) != len(holders)
+                or isinstance(k, bool) or not isinstance(k, int)
+                or not (1 <= k <= len(holders))
+                or isinstance(expires_at, bool)
+                or not isinstance(expires_at, (int, float))
+                or not math.isfinite(expires_at)):
+            raise ValueError("need unique holders, int k in range, "
+                             "finite expires_at")
         self.k = k
         self.holders = list(holders)
         self.expires_at = expires_at
@@ -317,13 +376,23 @@ class Escrow:
         self._approvals.add(holder)
 
     def reconstruct(self, shares_by_holder: dict, now: float) -> dict:
+        if (isinstance(now, bool)
+                or not isinstance(now, (int, float))
+                or not math.isfinite(now)):
+            return {"ok": False, "refused": "now must be finite"}
         if now > self.expires_at:
             return {"ok": False, "refused": "escrow expired"}
         if len(self._approvals) < self.k:
             return {"ok": False,
                     "refused": f"approvals {len(self._approvals)}/{self.k}"}
+        if not isinstance(shares_by_holder, dict):
+            return {"ok": False, "refused": "shares must be by holder"}
+        # A share counts only for the holder it was issued to; the
+        # same share under two approved names crashed before.
         usable = [s for h, s in shares_by_holder.items()
-                  if h in self._approvals]
+                  if h in self._approvals
+                  and isinstance(s, bytes)
+                  and hmac.compare_digest(s, self._shares[h])]
         if len(usable) < self.k:
             return {"ok": False, "refused": "fewer than k approved shares"}
         return {"ok": True, "secret": shamir_reconstruct(usable[:self.k])}
@@ -463,21 +532,44 @@ def _ed_encode_point(P) -> bytes:
 
 
 def _ed_decode_point(data: bytes):
-    if len(data) != 32:
+    if not isinstance(data, bytes) or len(data) != 32:
         raise ValueError("bad point length")
     y = int.from_bytes(data, "little") & ((1 << 255) - 1)
+    if y >= _Q:
+        raise ValueError("non-canonical y")
     sign = data[31] >> 7
     x = pow((y * y - 1) * pow(_D * y * y + 1, _Q - 2, _Q) % _Q,
             (_Q + 3) // 8, _Q)
     if (x * x - (y * y - 1) * pow(_D * y * y + 1, _Q - 2, _Q)) % _Q != 0:
         x = x * _I % _Q
+    # Reject points not on the curve and x=0 with the sign bit set.
+    if (-x * x + y * y - 1 - _D * x * x * y * y) % _Q != 0:
+        raise ValueError("point not on curve")
+    if x == 0 and sign:
+        raise ValueError("invalid sign for x=0")
     if x % 2 != sign:
         x = _Q - x
     return x, y
 
 
+def _ed_small_order(P) -> bool:
+    # Identity/small-order A made any message forgeable: choose S,
+    # R=[S]B, and [S]B == R + [k]A holds for every k.
+    return _ed_scalarmult(P, 8) == (0, 1)
+
+
+def _ed_seed(seed):
+    # seed=b"" silently generated a random keypair the caller did
+    # not ask for; short seeds are not RFC 8032 private keys.
+    if seed is None:
+        return secrets.token_bytes(32)
+    if not isinstance(seed, bytes) or len(seed) != 32:
+        raise ValueError("seed must be exactly 32 bytes")
+    return seed
+
+
 def ed25519_keypair(seed: bytes = None):
-    seed = seed or secrets.token_bytes(32)
+    seed = _ed_seed(seed)
     h = _ed_hash(seed)
     a = int.from_bytes(h[:32], "little")
     a &= (1 << 254) - 8
@@ -487,7 +579,11 @@ def ed25519_keypair(seed: bytes = None):
 
 
 def ed25519_sign(seed: bytes, message: bytes) -> bytes:
-    h = _ed_hash(seed)
+    if not isinstance(message, bytes):
+        raise ValueError("message must be bytes")
+    if seed is None:
+        raise ValueError("seed must be exactly 32 bytes")
+    h = _ed_hash(_ed_seed(seed))
     a = int.from_bytes(h[:32], "little")
     a &= (1 << 254) - 8
     a |= 1 << 254
@@ -501,10 +597,13 @@ def ed25519_sign(seed: bytes, message: bytes) -> bytes:
 
 def ed25519_verify(public: bytes, message: bytes, signature: bytes) -> bool:
     try:
-        if len(signature) != 64:
+        if (not isinstance(signature, bytes) or len(signature) != 64
+                or not isinstance(message, bytes)):
             return False
         R = _ed_decode_point(signature[:32])
         A = _ed_decode_point(public)
+        if _ed_small_order(A) or _ed_small_order(R):
+            return False
         S = int.from_bytes(signature[32:], "little")
         if S >= _L:
             return False
@@ -531,9 +630,15 @@ def verify_skill_manifest(signed: dict, trusted_public_hex=None) -> dict:
         sig = bytes.fromhex(signed["signature"])
     except Exception:
         return {"ok": False, "refused": "malformed signed manifest"}
-    if trusted_public_hex and not hmac.compare_digest(
-            signed["public_key"], trusted_public_hex):
-        return {"ok": False, "refused": "untrusted signer"}
+    # trusted="" was falsy and skipped the trust check entirely;
+    # uppercase hex of the same key was refused. Compare bytes.
+    if trusted_public_hex is not None:
+        try:
+            trusted = bytes.fromhex(trusted_public_hex)
+        except Exception:
+            return {"ok": False, "refused": "malformed trusted key"}
+        if len(trusted) != 32 or not hmac.compare_digest(public, trusted):
+            return {"ok": False, "refused": "untrusted signer"}
     ok = ed25519_verify(public, body, sig)
     return {"ok": ok, "refused": None if ok else "bad signature"}
 
@@ -557,7 +662,18 @@ def install_plan(root: str) -> dict:
 
 
 def verify_install(root: str, python_version=None) -> dict:
-    version = python_version or sys.version_info[:2]
+    if not isinstance(root, str) or not root:
+        return {"ok": False, "checks": [
+            {"name": "root", "ok": False, "detail": "root must be str"}]}
+    version = sys.version_info[:2] if python_version is None \
+        else python_version
+    if (not isinstance(version, (tuple, list)) or len(version) < 2
+            or any(isinstance(v, bool) or not isinstance(v, int)
+                   for v in version[:2])):
+        return {"ok": False, "checks": [
+            {"name": "python>=3.11", "ok": False,
+             "detail": "version must be (major, minor) ints"}]}
+    version = tuple(version[:2])
     checks = [{"name": "python>=3.11", "ok": tuple(version) >= (3, 11),
                "detail": ".".join(map(str, version))}]
     for rel in REQUIRED_FILES:
@@ -578,6 +694,24 @@ class CostMeter:
     def record(self, role: str, tokens_in: int, tokens_out: int,
                seconds: float, outcome: bool, est_tokens: int = None,
                price_per_1k: float = 0.0):
+        # outcome="no" counted as an outcome, negative tokens and
+        # NaN seconds poisoned every per-outcome figure.
+        if (not isinstance(role, str) or not role
+                or any(isinstance(t, bool) or not isinstance(t, int)
+                       or t < 0 for t in (tokens_in, tokens_out))
+                or isinstance(seconds, bool)
+                or not isinstance(seconds, (int, float))
+                or not math.isfinite(seconds) or seconds < 0
+                or not isinstance(outcome, bool)
+                or (est_tokens is not None
+                    and (isinstance(est_tokens, bool)
+                         or not isinstance(est_tokens, int)
+                         or est_tokens < 0))
+                or isinstance(price_per_1k, bool)
+                or not isinstance(price_per_1k, (int, float))
+                or not math.isfinite(price_per_1k) or price_per_1k < 0):
+            raise ValueError("record needs measured non-negative values "
+                             "and an exact-bool outcome")
         self.records.append({
             "role": role, "tokens": tokens_in + tokens_out,
             "seconds": seconds, "outcome": bool(outcome),
@@ -591,7 +725,7 @@ class CostMeter:
         seconds = sum(r["seconds"] for r in self.records)
         cost = sum(r["cost"] for r in self.records)
         est = [(r["est_tokens"], r["tokens"]) for r in self.records
-               if r["est_tokens"]]
+               if r["est_tokens"] is not None]
         calib = None
         if est:
             calib = round(sum(abs(e - a) / max(a, 1) for e, a in est)

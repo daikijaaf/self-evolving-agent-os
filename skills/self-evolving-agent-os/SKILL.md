@@ -1018,3 +1018,17 @@ self-declared-only DIMENSIONS contract) recursively frozen.
 VERSION/CHANGELOG reconciled from 1.146.0 to the claimed line.
 Gate hardening = detached accumulation (docs/87/88), not phase
 progress; proof 31 held; Update, not Evolution.
+
+## Vessel-hardening integrity (v1.160, docs/158)
+Sandbox/escrow/signing/cost surfaces fail closed on degenerate
+shapes: tuple allowlists only (a string allowlist substring-matched
+unlisted programs), finite positive policy bounds, unique Raft
+node ids and escrow holders, finite escrow expiry, exact-int
+Shamir k (k=True was plaintext), x=0 shares refused, shares count
+only for their issued holder, Ed25519 seed exactly 32 bytes,
+canonical on-curve decoding with small-order A/R rejected
+(identity key forged any message), trusted key byte-compared
+("" refused, uppercase same key ok), CostMeter measured
+non-negative values with exact-bool outcome. Gate hardening =
+detached accumulation (docs/87/88), not phase progress; proof 31
+held; Update, not Evolution.

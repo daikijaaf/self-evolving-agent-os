@@ -1,3 +1,13 @@
+## 1.160.0
+- Vessel-hardening integrity (docs/158): string allowlist passed
+  unlisted programs by substring, NaN escrow expiry never expired,
+  k=True Shamir shares were plaintext, identity public key forged
+  Ed25519 signatures, trusted="" skipped the trust check, and
+  CostMeter counted outcome="no" with negative tokens/NaN seconds.
+  Construction/record validation, holder-bound shares, canonical
+  small-order-rejecting point decoding, byte-compared trusted key.
+  Degrees held soul 81 / vessel 90 / proof 31; Update.
+
 ## 1.159.0
 - Human-dimensions registry integrity (docs/157): "JA"/fullwidth/
   zero-width language spellings switched classify_kind off and read
