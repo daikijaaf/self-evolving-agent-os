@@ -1,3 +1,17 @@
+## 1.146.0
+- Psych gate integrity (docs/143): check_intervention allowed
+  "Guilt" / fullwidth guilt / "urgency pressure" / None;
+  fullwidth/zero-width "delete" and 送信してください routed
+  proxy under measured fatigue; urgent="no" switched the
+  fatigue gate off; confidence NaN/5, whitespace signal and
+  far-future ts were stored, ts NaN crashed current_state;
+  FORBIDDEN_VARIABLES was mutable; a stale owner correction
+  blocked fresh fatigue forever. Both copies: canonical
+  identity/text, finite unit guards, read-only registries,
+  only urgent=True is urgent, selection by decayed
+  confidence then owner rank. Degrees held soul 81 / vessel
+  90 / proof 31; Update, not Evolution.
+
 ## 1.145.0
 - Holdout leakage integrity (docs/142): validate_split("h1",
   ["h1"]) read disjoint (bare string per character), zero-width/

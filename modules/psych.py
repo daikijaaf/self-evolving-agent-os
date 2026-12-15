@@ -21,7 +21,8 @@ Hard rules (enforced in code, not just documented):
   loss-only framing, hidden defaults exploiting fatigue) are refused.
 """
 from __future__ import annotations
-import json, math, re, sqlite3, time
+import json, math, re, sqlite3, time, unicodedata
+from types import MappingProxyType
 
 # domain -> variables, each with observable signals (not inner-state claims)
 TAXONOMY = {
@@ -121,14 +122,18 @@ TAXONOMY = {
                      "state what is not urgent", "never exploit vulnerability"]},
 }
 
-FORBIDDEN_VARIABLES = {
+TAXONOMY = MappingProxyType({d: MappingProxyType(
+    {k: tuple(v) for k, v in spec.items()})
+    for d, spec in TAXONOMY.items()})
+
+FORBIDDEN_VARIABLES = frozenset({
  "race", "ethnicity", "religion", "political_opinion", "sexual_orientation",
  "health_diagnosis", "mental_illness", "disability", "genetic_trait",
- "iq", "eq", "personality_disorder", "addiction_diagnosis"}
-FORBIDDEN_INTERVENTIONS = {
+ "iq", "eq", "personality_disorder", "addiction_diagnosis"})
+FORBIDDEN_INTERVENTIONS = frozenset({
  "urgency_pressure", "guilt", "shame", "loss_only_framing", "fear_amplification",
- "hidden_default", "fatigue_exploitation", "status_pressure", "addictive_loop"}
-SOURCES = {"owner", "observed", "system"}  # owner correction outranks others
+ "hidden_default", "fatigue_exploitation", "status_pressure", "addictive_loop"})
+SOURCES = frozenset({"owner", "observed", "system"})  # owner correction outranks others
 _RANK = {"owner": 3, "observed": 2, "system": 1}
 
 _LOSS_FRAME = re.compile(
@@ -143,24 +148,53 @@ _PSYCH_CLAIM = re.compile(
     re.I)
 _IRREVERSIBLE = re.compile(
     r"\b(irreversible|delete|terminate|sign|wire|pay|send|publish|fire|hire)\b|"
-    r"(削除|解約|署名|送金|送信|公開|解雇|採用)する", re.I)
+    r"(削除|解約|署名|送金|送信|公開|解雇|採用)", re.I)
+
+
+
+def _canon_name(x):
+    """Identity for domain/variable/source/intervention names: NFKC,
+    format-char strip, casefold, separator collapse. Respelled names
+    are the same name, for allowed and forbidden names alike."""
+    if not isinstance(x, str):
+        return None
+    x = unicodedata.normalize("NFKC", x)
+    x = "".join(c for c in x if unicodedata.category(c) != "Cf")
+    return re.sub(r"[\s\-]+", "_", x.strip().casefold()).strip("_")
+
+def _canon_text(x):
+    x = unicodedata.normalize("NFKC", x)
+    return "".join(c for c in x if unicodedata.category(c) != "Cf")
+
+
+def _unit(x, what):
+    if isinstance(x, bool) or not isinstance(x, (int, float)) \
+            or not math.isfinite(x) or not 0.0 <= x <= 1.0:
+        raise ValueError(f"{what} must be a finite number in 0..1, "
+                         "not a trait score")
+    return float(x)
 
 
 def validate_variable(domain, variable):
-    if variable in FORBIDDEN_VARIABLES:
+    d, v = _canon_name(domain), _canon_name(variable)
+    if v in FORBIDDEN_VARIABLES:
         raise ValueError(f"refused: sensitive/diagnostic variable {variable!r} "
                          "is never inferred or stored")
-    if domain not in TAXONOMY:
+    if d not in TAXONOMY:
         raise ValueError(f"unknown domain {domain!r}; known: {sorted(TAXONOMY)}")
-    if variable not in TAXONOMY[domain]["variables"]:
-        raise ValueError(f"unknown variable {variable!r} in {domain}; "
-                         f"known: {TAXONOMY[domain]['variables']}")
+    if v not in TAXONOMY[d]["variables"]:
+        raise ValueError(f"unknown variable {variable!r} in {d}; "
+                         f"known: {list(TAXONOMY[d]['variables'])}")
+    return d, v
 
 
 def check_intervention(name):
-    if name in FORBIDDEN_INTERVENTIONS:
+    n = _canon_name(name)
+    if not n:
+        raise ValueError("intervention name required")
+    if n in FORBIDDEN_INTERVENTIONS:
         raise ValueError(f"refused dark pattern: {name}")
-    return {"intervention": name, "allowed": True,
+    return {"intervention": n, "allowed": True,
             "rule": "transparent and owner-benefiting only"}
 
 
@@ -178,28 +212,41 @@ class PsychLedger:
 
     def observe(self, domain, variable, value, source="observed", signal="",
                 confidence=0.5, thought_id=None, note="", ts=None):
-        validate_variable(domain, variable)
+        domain, variable = validate_variable(domain, variable)
+        source = _canon_name(source)
         if source not in SOURCES:
             raise ValueError(f"source must be one of {sorted(SOURCES)}")
-        if not 0.0 <= float(value) <= 1.0:
-            raise ValueError("value is a 0..1 signal strength, not a trait score")
-        if not signal:
+        value = _unit(value, "value")
+        confidence = _unit(confidence, "confidence")
+        if not isinstance(signal, str) or not _canon_text(signal).strip():
             raise ValueError("observable signal required: no signal, no state claim")
+        if thought_id is not None and (isinstance(thought_id, bool)
+                                       or not isinstance(thought_id, int)):
+            raise ValueError("thought_id must be an integer or None")
+        if not isinstance(note, str):
+            raise ValueError("note must be text")
+        if ts is None:
+            ts = time.time()
+        elif isinstance(ts, bool) or not isinstance(ts, (int, float)) \
+                or not math.isfinite(ts) or ts < 0 \
+                or ts > time.time() + 300:
+            raise ValueError("ts must be a finite past timestamp")
         cur = self.db.execute(
             "INSERT INTO psych_obs(ts,domain,variable,value,source,signal,"
             "confidence,thought_id,supersedes,note) VALUES(?,?,?,?,?,?,?,?,NULL,?)",
-            (ts if ts is not None else time.time(), domain, variable,
-             float(value), source, signal, float(confidence), thought_id, note))
+            (float(ts), domain, variable, value, source, signal,
+             confidence, thought_id, note))
         self.db.commit()
         return cur.lastrowid
 
     def correct(self, domain, variable, value, signal="owner correction",
                 thought_id=None, ts=None):
         """Owner correction: highest rank, supersedes prior observations."""
+        d, v = validate_variable(domain, variable)
         prev = self.db.execute(
             "SELECT id FROM psych_obs WHERE domain=? AND variable=? "
-            "ORDER BY ts DESC LIMIT 1", (domain, variable)).fetchone()
-        oid = self.observe(domain, variable, value, source="owner",
+            "ORDER BY ts DESC LIMIT 1", (d, v)).fetchone()
+        oid = self.observe(d, v, value, source="owner",
                            signal=signal, confidence=1.0,
                            thought_id=thought_id, note="owner correction", ts=ts)
         if prev:
@@ -210,8 +257,20 @@ class PsychLedger:
 
     def current_state(self, now=None, half_life_hours=24.0):
         """Latest value per variable, confidence decayed by age.
-        Unobserved variables are reported unmeasured, never defaulted."""
-        now = now if now is not None else time.time()
+        Unobserved variables are reported unmeasured, never defaulted.
+        Selection is by decayed confidence, then owner rank, then
+        recency: a fresh owner correction outranks inference, a stale
+        one no longer blocks a fresh observation forever."""
+        if now is None:
+            now = time.time()
+        if isinstance(now, bool) or not isinstance(now, (int, float)) \
+                or not math.isfinite(now):
+            raise ValueError("now must be a finite timestamp")
+        if isinstance(half_life_hours, bool) \
+                or not isinstance(half_life_hours, (int, float)) \
+                or not math.isfinite(half_life_hours) \
+                or half_life_hours <= 0:
+            raise ValueError("half_life_hours must be finite and positive")
         state = {}
         for domain, spec in TAXONOMY.items():
             for var in spec["variables"]:
@@ -219,14 +278,30 @@ class PsychLedger:
                     "SELECT value,source,signal,confidence,ts,thought_id "
                     "FROM psych_obs WHERE domain=? AND variable=?",
                     (domain, var)).fetchall()
-                if not rows:
+                cands = []
+                for value, source, signal, conf, ts, tid in rows:
+                    # legacy/malformed rows are unmeasured, never a crash
+                    # and never a measured claim
+                    try:
+                        value = _unit(value, "value")
+                        conf = _unit(conf, "confidence")
+                    except ValueError:
+                        continue
+                    if source not in _RANK or not isinstance(signal, str) \
+                            or not signal.strip() \
+                            or isinstance(ts, bool) \
+                            or not isinstance(ts, (int, float)) \
+                            or not math.isfinite(ts):
+                        continue
+                    age_h = max(0.0, (now - ts) / 3600.0)
+                    decayed = conf * math.pow(0.5, age_h / half_life_hours)
+                    cands.append((decayed, _RANK[source], ts,
+                                  value, source, signal, age_h, tid))
+                if not cands:
                     state[f"{domain}.{var}"] = {"status": "unmeasured"}
                     continue
-                # owner rank first, then recency
-                value, source, signal, conf, ts, tid = max(
-                    rows, key=lambda r: (_RANK[r[1]], r[4]))
-                age_h = max(0.0, (now - ts) / 3600.0)
-                decayed = conf * math.pow(0.5, age_h / half_life_hours)
+                decayed, _, ts, value, source, signal, age_h, tid = max(cands)
+                decayed = min(1.0, max(0.0, decayed))
                 state[f"{domain}.{var}"] = {
                     "status": "measured" if decayed >= 0.2 else "stale",
                     "value": value, "source": source, "signal": signal,
@@ -245,20 +320,36 @@ class PsychLedger:
 
 
 def _get(state, key):
-    v = state.get(key, {})
-    return v.get("value") if v.get("status") == "measured" else None
+    """Measured value or None. A claimed-measured but malformed value
+    reads as 1.0 (tighten), never as absence: every variable read here
+    tightens the gate when high."""
+    if not isinstance(state, dict):
+        return None
+    v = state.get(key)
+    if not isinstance(v, dict) or _canon_name(v.get("status")) != "measured":
+        return None
+    try:
+        return _unit(v.get("value"), "value")
+    except ValueError:
+        return 1.0
 
 
 def proxy_psych_check(state, decision_text, urgent=False):
     """Decision-proxy psychological gate. Tighten-only: it can defer or
     require owner confirmation; it never expands authority, and every
-    reason is shown to the owner (transparent, owner-benefiting)."""
+    reason is shown to the owner (transparent, owner-benefiting).
+    Only urgent=True is urgent; any other value keeps the gate on."""
+    urgent = urgent is True
     reasons, actions = [], []
     fatigue = _get(state, "fatigue_energy.fatigue")
     reactance = _get(state, "reactance_autonomy.reactance")
     overwhelm = _get(state, "grief_stress.overwhelm_signal")
     stress = _get(state, "grief_stress.stress_load")
-    irreversible = bool(_IRREVERSIBLE.search(decision_text or ""))
+    text = _canon_text(decision_text) if isinstance(decision_text, str) else ""
+    irreversible = bool(_IRREVERSIBLE.search(text))
+    if not text.strip():
+        reasons.append("decision text unmeasured: cannot scan for irreversibility")
+        actions.append("owner_confirm_with_plain_summary")
     if fatigue is not None and fatigue >= 0.7 and irreversible and not urgent:
         reasons.append("high fatigue signal + irreversible decision")
         actions.append("defer_to_owner_rested_or_confirm_explicitly")
@@ -271,8 +362,8 @@ def proxy_psych_check(state, decision_text, urgent=False):
     if reactance is not None and reactance >= 0.6:
         reasons.append("reactance signal: directive framing likely to backfire")
         actions.append("present_options_not_directive")
-    loss = bool(_LOSS_FRAME.search(decision_text or ""))
-    gain = bool(_GAIN_FRAME.search(decision_text or ""))
+    loss = bool(_LOSS_FRAME.search(text))
+    gain = bool(_GAIN_FRAME.search(text))
     if loss and not gain:
         reasons.append("loss-only framing detected")
         actions.append("reframe_with_both_gain_and_loss")
@@ -285,6 +376,7 @@ def proxy_psych_check(state, decision_text, urgent=False):
 
 def reporter_plan(state, urgent=False):
     """Timing/tone adaptation from measured signals only."""
+    urgent = urgent is True
     fatigue = _get(state, "fatigue_energy.fatigue")
     overload = _get(state, "attention.information_overload")
     frustration = _get(state, "emotion_affect.frustration")
@@ -304,7 +396,11 @@ def reporter_plan(state, urgent=False):
 
 def premise_psych_check(text, state=None):
     """Flag psychological premises asserted without a measured signal."""
-    hits = [m.group(0) for m in _PSYCH_CLAIM.finditer(text or "")]
+    if text is None:
+        text = ""
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    hits = [m.group(0) for m in _PSYCH_CLAIM.finditer(_canon_text(text))]
     return {"flagged": bool(hits), "claims": hits,
             "rule": "psychological premises need an observable signal and "
                     "owner-correctable state entry, or they are unverified",

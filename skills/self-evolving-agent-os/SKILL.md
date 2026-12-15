@@ -913,3 +913,18 @@ NFKC+format-strip (claim casefold, id case kept), non-finite
 result refused without consuming, registry state private
 with copy returns. Soul 81 / vessel 90 / proof 31 held;
 Update, not Evolution.
+
+## Psych gate integrity (v1.146, docs/143)
+A psychology gate must not switch off by respelling, in
+either implementation: "Guilt"/fullwidth guilt/"urgency
+pressure"/None were allowed interventions, fullwidth or
+zero-width "delete" and 送信してください routed proxy under
+measured fatigue, urgent="no" disabled the fatigue deferral,
+confidence NaN/5 and far-future ts were stored (ts NaN
+crashed current_state), FORBIDDEN_VARIABLES was mutable, and
+a stale owner correction blocked fresh fatigue forever.
+Canonical identity/text (NFKC+format-strip+casefold), finite
+non-bool unit guards, read-only registries, only urgent=True
+is urgent, claimed-measured malformed reads tighten (1.0),
+selection by decayed confidence then owner rank. Soul 81 /
+vessel 90 / proof 31 held; Update, not Evolution.

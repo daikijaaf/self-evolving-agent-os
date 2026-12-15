@@ -53,5 +53,59 @@ class PsychTest(unittest.TestCase):
         st = led.current_state(now=10*24*3600)["motivation.goal_clarity"]
         self.assertEqual(st["status"], "stale")
 
+    def test_respelled_dark_pattern_and_forbidden_refused(self):
+        for name in ("Guilt", " guilt ", "ｇｕｉｌｔ", "urgency pressure",
+                     "hidden-default", None, "  "):
+            with self.assertRaises(ValueError):
+                psych.check_intervention(name)
+        for var in ("mental illness", "ｉｑ", "Race"):
+            with self.assertRaises(ValueError):
+                psych.validate_variable("trust", var)
+        with self.assertRaises((TypeError, AttributeError)):
+            psych.FORBIDDEN_VARIABLES.discard("race")
+
+    def test_malformed_observation_refused(self):
+        led = psych.PsychLedger()
+        for kw in ({"value": True}, {"value": "0.8"},
+                   {"value": 0.9, "confidence": float("nan")},
+                   {"value": 0.9, "confidence": 5},
+                   {"value": 0.9, "signal": "  "},
+                   {"value": 0.9, "signal": 123},
+                   {"value": 0.9, "ts": float("nan")},
+                   {"value": 0.9, "ts": 99999999999}):
+            kw.setdefault("signal", "x")
+            with self.assertRaises(ValueError):
+                led.observe("fatigue_energy", "fatigue", **kw)
+
+    def test_gate_respellings_and_urgent_shape(self):
+        state = {"fatigue_energy.fatigue": {"status": "measured", "value": 0.9}}
+        for text in ("Ｄｅｌｅｔｅ the account", "del\u200bete account",
+                     "送信してください", "解約してください"):
+            self.assertEqual(psych.proxy_psych_check(state, text)["route"],
+                             "owner")
+        self.assertEqual(
+            psych.proxy_psych_check(state, "Delete", urgent="no")["route"],
+            "owner")
+        self.assertEqual(psych.proxy_psych_check(state, "")["route"], "owner")
+        bad = {"fatigue_energy.fatigue":
+               {"status": "Measured", "value": "high"}}
+        self.assertEqual(psych.proxy_psych_check(bad, "Delete")["route"],
+                         "owner")
+        self.assertFalse(psych.reporter_plan(state, urgent="no")["send_now"])
+        self.assertTrue(
+            psych.premise_psych_check("ｏｗｎｅｒ ｉｓ ｔｉｒｅｄ")["flagged"])
+
+    def test_stale_correction_releases_fresh_observation(self):
+        led = psych.PsychLedger()
+        led.observe("fatigue_energy", "fatigue", 0.1, source="owner",
+                    signal="correction", confidence=1.0, ts=1000)
+        led.observe("fatigue_energy", "fatigue", 0.95, source="observed",
+                    signal="later", confidence=0.9, ts=1000 + 86400 * 30)
+        st = led.current_state(now=1000 + 86400 * 30 + 3600)[
+            "fatigue_energy.fatigue"]
+        self.assertEqual((st["value"], st["status"]), (0.95, "measured"))
+        with self.assertRaises(ValueError):
+            led.current_state(half_life_hours=0)
+
 if __name__ == "__main__":
     unittest.main()
