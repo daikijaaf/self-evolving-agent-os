@@ -955,3 +955,14 @@ at least one eligible voter and cast vote to enact, exact-bool
 approve, stated-field and canonical-word tripwires, int escrow
 threshold, future drill unmeasured. Soul 81 / vessel 90 / proof
 31 held; Update, not Evolution.
+
+## Human-likeness guard integrity (v1.154, docs/152)
+The no-human/no-consciousness guard must not pass respelled or
+negation-scoped claims: "I am not a robot, I am human", curly/
+zero-width/fullwidth spellings, "a real human" and Japanese claims
+passed before; repair closed on verified_by_user="no", refused
+lessons accepted as "Deception", NaN budget/spend granted,
+confidence True read 1.0. Canonical text (NFKC+format-strip),
+adjacent-negation scope, JA claim/disclosure patterns, exact-True
+verification, finite non-bool guards. Soul 81 / vessel 90 / proof
+31 held; Update, not Evolution.

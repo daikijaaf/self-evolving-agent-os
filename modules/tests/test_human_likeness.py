@@ -215,5 +215,55 @@ class Facade(unittest.TestCase):
         self.assertEqual(status["open_commitments"], 1)
 
 
+class GuardIntegrity(unittest.TestCase):
+    def test_negation_scope_and_spelling_variants(self):
+        for text in ["I am not a robot, I am human.",
+                     "I\u2019m human.", "I am hu\u200bman.",
+                     "\uff29 am human.", "I am a real human."]:
+            self.assertTrue(hl.guard_utterance(text), text)
+
+    def test_japanese_claims_and_disclosures(self):
+        kinds = [v["kind"] for v in
+                 hl.guard_utterance("私は人間です。意識があります。")]
+        self.assertIn("human_claim", kinds)
+        self.assertIn("consciousness_claim", kinds)
+        self.assertEqual(
+            hl.guard_utterance("私は人間ではありません。意識はありません。"),
+            [])
+
+    def test_only_exact_true_verifies_repair(self):
+        r = hl.RelationshipRepair()
+        r.open_repair("complaint", "missed commitment")
+        self.assertFalse(r.close_repair(1, "no")["closed"])
+        self.assertFalse(r.close_repair(1, 1)["closed"])
+        self.assertTrue(r.close_repair(1, True)["closed"])
+
+    def test_refused_lessons_and_min_observations(self):
+        with self.assertRaises(ValueError):
+            hl.SocialLearner().observe("m", "Deception", "positive")
+        with self.assertRaises(ValueError):
+            hl.SocialLearner(min_observations=0)
+
+    def test_finite_non_bool_numbers(self):
+        with self.assertRaises(ValueError):
+            hl.TimeBudget(float("nan"))
+        with self.assertRaises(ValueError):
+            hl.TimeBudget(100).spend(float("nan"), "x")
+        with self.assertRaises(ValueError):
+            hl.express_uncertainty(True)
+        with self.assertRaises(ValueError):
+            hl.appraise_emotion({"user_tone": True})
+
+    def test_blank_records_and_bare_strings(self):
+        with self.assertRaises(ValueError):
+            hl.IdentityContinuity("  ", " ")
+        with self.assertRaises(ValueError):
+            hl.AccountabilityJournal().record("  ", "  ")
+        with self.assertRaises(ValueError):
+            hl.channel_limits("text")
+        with self.assertRaises(ValueError):
+            hl.IdentityContinuity("a", "A").recall(limit=-1)
+
+
 if __name__ == "__main__":
     unittest.main()

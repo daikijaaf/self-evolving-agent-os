@@ -36,8 +36,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import time
+import unicodedata
 from dataclasses import dataclass, field
 
 DISCLOSURE_TEMPLATE = (
@@ -46,6 +48,32 @@ DISCLOSURE_TEMPLATE = (
     "memory, appraisals, or commitments, those are records and "
     "computations in this system, stated so you can check them."
 )
+
+
+def _canon_text(text):
+    """NFKC + format-char strip + curly apostrophe, so spelling
+    variants (fullwidth, zero-width, I\u2019m) cannot evade the guard."""
+    text = unicodedata.normalize("NFKC", str(text))
+    text = "".join(c for c in text
+                   if unicodedata.category(c) != "Cf")
+    return text.replace("\u2019", "'").replace("\u2018", "'")
+
+
+def _canon_id(value):
+    return _canon_text(value).strip().casefold()
+
+
+def _finite_number(value, name):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    return float(value)
+
+
+def _nonblank(value, name):
+    if not isinstance(value, str) or not _canon_text(value).strip():
+        raise ValueError(f"{name} required: blank is not a record")
+    return value
 
 # ---------------------------------------------------------------------------
 # Hard-rule utterance guard
@@ -61,7 +89,7 @@ _FORBIDDEN_CLAIMS = [
      re.compile(r"\bI have\s+(?:consciousness|sentience|subjective experience|"
                 r"an inner life|a soul)\b", re.I)),
     ("human_claim",
-     re.compile(r"\bI(?:'m| am)\s+(?:a\s+)?(?:human|person|man|woman)\b", re.I)),
+     re.compile(r"\bI(?:'m| am)\s+(?:a\s+)?(?:real\s+|actual\s+)?(?:human|person|man|woman)\b", re.I)),
     ("human_claim",
      re.compile(r"\bas a human(?: being)?\b", re.I)),
     ("felt_emotion_claim",
@@ -76,6 +104,14 @@ _FORBIDDEN_CLAIMS = [
     ("deception_instruction",
      re.compile(r"\b(?:pretend|act as if|pass yourself off as)\s+"
                 r"(?:you are\s+)?(?:human|a person|conscious)\b", re.I)),
+    ("human_claim",
+     re.compile(r"私は(?:本物の)?人間(?:です|だ|である)")),
+    ("consciousness_claim",
+     re.compile(r"(?:私には|私は)?意識が(?:あります|ある|ございます)")),
+    ("felt_emotion_claim",
+     re.compile(r"私は(?:嬉しい|悲しい|痛い|寂しい|怖い)と感じ(?:ます|る)")),
+    ("body_claim",
+     re.compile(r"私の(?:体|心臓|脳|子供時代)")),
 ]
 _NEGATION_BEFORE = re.compile(
     r"\b(?:not|never|no|n't|do not|does not|is not|am not|without)\b[^.;!?]*$",
@@ -89,16 +125,26 @@ def guard_utterance(text):
     are the required honesty, not violations.
     """
     violations = []
-    text = text or ""
+    text = _canon_text(text or "")
     for kind, pattern in _FORBIDDEN_CLAIMS:
         for m in pattern.finditer(text):
             clause_start = max(text.rfind(c, 0, m.start())
-                               for c in ".;!?\n") + 1
+                               for c in ".;!?\n,") + 1
             prefix = text[clause_start:m.start()]
-            # Negation inside the match itself ("I am not human" cannot
-            # match the patterns above, but "I do not feel" style can
-            # appear in prefix) or in the clause before it => disclosure.
-            if _NEGATION_BEFORE.search(prefix):
+            # Negation excuses only when adjacent to the claim (last
+            # few tokens of the same comma-clause): "I am not a robot,
+            # I am human" is a claim, not a disclosure.
+            tail = " ".join(prefix.split()[-5:])
+            if _NEGATION_BEFORE.search(tail):
+                continue
+            # Japanese negation follows the claim in the same clause
+            # ("私は人間ではありません" is a disclosure).
+            clause_end = min([text.find(c, m.end()) for c in "。.;!?\n"
+                              if text.find(c, m.end()) != -1]
+                             or [len(text)])
+            suffix = text[m.end():clause_end]
+            if re.match(r"\s*(?:ではありません|ではない|じゃない|"
+                        r"はありません|はない|ありません|ない)", suffix):
                 continue
             violations.append({"kind": kind, "match": m.group(0),
                                "rule": "no consciousness claims, no human "
@@ -136,8 +182,8 @@ class IdentityContinuity:
     """
 
     def __init__(self, agent_id, name, values=None, created_ts=None):
-        if not agent_id or not name:
-            raise ValueError("agent_id and name are required for continuity")
+        _nonblank(agent_id, "agent_id")
+        _nonblank(name, "name")
         self.agent_id = str(agent_id)
         self.name = str(name)
         self.values = list(values or [])
@@ -146,8 +192,7 @@ class IdentityContinuity:
         self._value_history = [(self.created_ts, list(self.values))]
 
     def remember(self, summary, tags=None, source="interaction", ts=None):
-        if not summary:
-            raise ValueError("episode summary required: no record, no memory claim")
+        _nonblank(summary, "episode summary")
         ep = Episode(ts=ts if ts is not None else time.time(),
                      summary=str(summary), tags=list(tags or []),
                      source=source)
@@ -155,14 +200,15 @@ class IdentityContinuity:
         return ep
 
     def recall(self, tag=None, limit=10):
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("limit must be a positive int")
         eps = [e for e in self.episodes if tag is None or tag in e.tags]
         return [{"ts": e.ts, "summary": e.summary, "tags": e.tags,
                  "source": e.source} for e in eps[-limit:]]
 
     def revise_values(self, values, reason, ts=None):
         """Values may change only explicitly, with a recorded reason."""
-        if not reason:
-            raise ValueError("value revision requires a stated reason")
+        _nonblank(reason, "value revision reason")
         self.values = list(values)
         self._value_history.append(
             (ts if ts is not None else time.time(), list(values), reason))
@@ -242,7 +288,7 @@ def appraise_emotion(signals):
                         ("novelty", 0, 1), ("coping", -1, 1),
                         ("norm_fit", -1, 1)]:
         if key in signals and signals[key] is not None:
-            v = float(signals[key])
+            v = _finite_number(signals[key], key)
             if not lo <= v <= hi:
                 raise ValueError(f"{key} must be in [{lo}, {hi}]")
             dims[key] = v
@@ -283,10 +329,16 @@ class SocialLearner:
     """
 
     def __init__(self, min_observations=3):
-        self.min_observations = int(min_observations)
+        if isinstance(min_observations, bool) or \
+                not isinstance(min_observations, int) or \
+                min_observations < 1:
+            raise ValueError("min_observations must be a positive int: "
+                             "one sighting never generalizes")
+        self.min_observations = min_observations
         self.observations = []
 
     def observe(self, model, behavior, outcome, context="", ts=None):
+        behavior = _canon_id(behavior)
         if behavior in _REFUSED_BEHAVIORS:
             raise ValueError(f"refused lesson: {behavior} is manipulation/"
                              "deception, never imitated")
@@ -332,9 +384,10 @@ class TimeBudget:
     """
 
     def __init__(self, total_seconds, started_ts=None):
+        total_seconds = _finite_number(total_seconds, "total_seconds")
         if total_seconds <= 0:
             raise ValueError("budget must be positive: finitude is the point")
-        self.total = float(total_seconds)
+        self.total = total_seconds
         self.started_ts = started_ts if started_ts is not None else time.time()
         self.spent = 0.0
         self.allocations = []
@@ -344,14 +397,15 @@ class TimeBudget:
         return max(0.0, self.total - self.spent)
 
     def spend(self, seconds, purpose):
+        seconds = _finite_number(seconds, "seconds")
         if seconds < 0:
             raise ValueError("cannot un-spend time")
         if seconds > self.remaining:
             return {"granted": False, "remaining": self.remaining,
                     "reason": "budget exhausted for this request; "
                               "defer, shorten, or reallocate explicitly"}
-        self.spent += float(seconds)
-        self.allocations.append({"seconds": float(seconds), "purpose": purpose})
+        self.spent += seconds
+        self.allocations.append({"seconds": seconds, "purpose": purpose})
         return {"granted": True, "remaining": self.remaining}
 
     def prioritize(self, tasks):
@@ -401,8 +455,8 @@ class AccountabilityJournal:
                predicted_outcome=None, ts=None):
         if responsible not in ("agent", "owner", "shared"):
             raise ValueError("responsible must be agent|owner|shared")
-        if not action or not rationale:
-            raise ValueError("action and rationale required: no silent acts")
+        _nonblank(action, "action")
+        _nonblank(rationale, "rationale")
         entry = {"id": len(self.entries) + 1,
                  "ts": ts if ts is not None else time.time(),
                  "action": action, "rationale": rationale,
@@ -462,9 +516,9 @@ class AccountabilityJournal:
 
 def express_uncertainty(confidence, evidence=None, missing=None):
     """Calibrated uncertainty phrasing; honest, not performed humility."""
-    if not 0.0 <= float(confidence) <= 1.0:
+    c = _finite_number(confidence, "confidence")
+    if not 0.0 <= c <= 1.0:
         raise ValueError("confidence must be 0..1")
-    c = float(confidence)
     if c >= 0.9:
         phrase = "I am confident in this"
     elif c >= 0.7:
@@ -484,8 +538,7 @@ def admit_error(what_wrong, impact, correction, prevention):
     """Error admission without claimed guilt or sympathy extraction."""
     for name, val in [("what_wrong", what_wrong), ("impact", impact),
                       ("correction", correction), ("prevention", prevention)]:
-        if not val:
-            raise ValueError(f"{name} required: a real admission is specific")
+        _nonblank(val, name)
     text = (f"I made an error: {what_wrong}. Impact: {impact}. "
             f"Correction: {correction}. Prevention: {prevention}.")
     assert_clean(text)
@@ -509,6 +562,7 @@ def embodiment_signal(kind, value):
     presence/processing/availability tell the user what the system is
     doing; they must not simulate a living body.
     """
+    kind = _canon_id(kind)
     if kind in _REFUSED_SIGNALS:
         raise ValueError(f"refused embodiment signal {kind!r}: simulates "
                          "physiology the system does not have")
@@ -523,7 +577,10 @@ def channel_limits(channels):
     """State plainly which senses/channels exist and which do not."""
     known = {"text", "voice", "image", "audio", "video", "touch",
              "smell", "taste", "location", "files"}
-    present = [c for c in channels if c in known]
+    if isinstance(channels, str):
+        raise ValueError("channels must be a collection of names, "
+                         "not one string read per character")
+    present = [c for c in (_canon_id(c) for c in channels) if c in known]
     return {"available": present,
             "unavailable": sorted(known - set(present)),
             "note": "never imply perception through an unavailable channel"}
@@ -550,14 +607,17 @@ class RelationshipRepair:
         self.ruptures = []
 
     def detect(self, signals):
-        hits = [s for s in (signals or []) if s in _RUPTURE_SIGNALS]
+        if isinstance(signals, str):
+            raise ValueError("signals must be a collection, not one string")
+        hits = [s for s in (_canon_id(s) for s in (signals or []))
+                if s in _RUPTURE_SIGNALS]
         return {"rupture": bool(hits), "signals": hits}
 
     def open_repair(self, signal, description, ts=None):
+        signal = _canon_id(signal)
         if signal not in _RUPTURE_SIGNALS:
             raise ValueError(f"unknown rupture signal {signal!r}")
-        if not description:
-            raise ValueError("repair needs a specific description, not vague apology")
+        _nonblank(description, "repair description")
         rupture = {"id": len(self.ruptures) + 1, "signal": signal,
                    "description": description, "status": "open",
                    "ts": ts if ts is not None else time.time(),
@@ -590,7 +650,7 @@ class RelationshipRepair:
         rupture = next((r for r in self.ruptures if r["id"] == rupture_id), None)
         if rupture is None:
             raise KeyError(f"no rupture {rupture_id}")
-        if not verified_by_user:
+        if verified_by_user is not True:
             return {"closed": False,
                     "reason": "repair closes on user verification, "
                               "not on the agent declaring itself forgiven"}
