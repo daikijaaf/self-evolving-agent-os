@@ -108,3 +108,48 @@ class UserModelTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class UserModelIntegrityTest(unittest.TestCase):
+    def test_sensitive_separator_and_segment_evasion_refused(self):
+        m = um.UserModel()
+        for attr in ("mental-health", "health_status", "user_health",
+                     "political opinions", "religious-belief",
+                     "mental_health_score"):
+            with self.assertRaises(ValueError):
+                m.observe("u1", attr, "x", confidence=0.9)
+        # segment rule, not substring: healthcare is not health
+        m.observe("u1", "healthcare_spending", "x", confidence=0.9)
+
+    def test_owner_source_respelling_cannot_be_overwritten(self):
+        m = um.UserModel()
+        m.observe("u1", "price_band", "low", confidence=0.9, source="owner ")
+        m.observe("u1", "price_band", "HIGH", confidence=0.9, source="system")
+        self.assertEqual(m.state("u1")["stated"]["price_band"]["value"], "low")
+
+    def test_invisible_and_nonfinite_values_refused(self):
+        m = um.UserModel()
+        for v in ("\u200b\ufeff", float("nan"), float("inf"), [], {}):
+            with self.assertRaises(ValueError):
+                m.observe("u1", "band", v, confidence=0.9)
+
+    def test_threshold_zero_and_mutation_refused(self):
+        with self.assertRaises(ValueError):
+            um.UserModel(threshold=0.0)
+        m = um.UserModel()
+        m.observe("u1", "band", "x", confidence=0.01)
+        m.threshold = 0.0
+        with self.assertRaises(ValueError):
+            m.state("u1")
+
+    def test_duplicate_trace_is_not_support(self):
+        ui = um.UserIntelligence()
+        t = um.DecisionTrace("u1", ["Price"], "buy")
+        ui.add(t); ui.add(t)
+        self.assertEqual(ui.patterns("u1"), [])
+        for ms in (0, 1, True, "2"):
+            with self.assertRaises(ValueError):
+                ui.patterns("u1", min_support=ms)
+
+    def test_graph_unknown_window_refused_not_empty(self):
+        with self.assertRaises(ValueError):
+            um.ContextGraph(um.UserModel()).associations(window="weekly")

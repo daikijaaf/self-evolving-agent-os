@@ -1,3 +1,15 @@
+## 1.163.0
+- User-model identity integrity (docs/161): sensitive refusal
+  evaded 5/5 by spelling (mental-health, health_status,
+  user_health, political opinions, religious-belief),
+  source="owner " demoted the owner record so system inference
+  overwrote it, invisible/NaN values stated, threshold=0 stated
+  confidence-0.01 records, duplicate traces manufactured pattern
+  support 2, unknown graph window read as no associations.
+  Separator-canonical segment refusal, canonical source, value
+  and threshold validation. Degrees held soul 81 / vessel 90 /
+  proof 31; Update.
+
 ## 1.162.0
 - Extractor invisible-blank integrity (docs/160): a gold line of
   only format characters (ZWSP/BOM/word-joiner) passed the blank

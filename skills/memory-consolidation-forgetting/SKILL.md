@@ -69,3 +69,13 @@ raw score flagged uncalibrated, never nearest-block extrapolation.
 bins must be a positive int, bool outcomes are malformed labels,
 and a failed refit clears the previous table instead of leaving
 stale calibration claiming calibrated.
+
+User-model identity integrity (docs/161): sensitive-attribute
+refusal is segment match over separator-canonical names
+(mental-health, health_status, user_health refused;
+healthcare_spending allowed), source identity canonicalizes so
+"owner " cannot be demoted and overwritten by system inference,
+invisible/NaN/empty-container values are refused, statement
+threshold must stay in (0,1] including after mutation, duplicate
+decision traces do not manufacture pattern support, and an
+unknown graph window raises instead of reading as no associations.
