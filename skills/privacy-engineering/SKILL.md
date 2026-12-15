@@ -43,3 +43,12 @@ proxy tier. Private data never goes to free routes.
 ## Implementation status
 providers/media integration. Playbook governs judgment; runnable helpers are tripwires and
 bookkeeping, not understanding. Gaps stated, not papered over.
+
+## Consent-gate integrity (v1.150, docs/148)
+Aggregate release identity is canonical: respelled owner ids
+(case/whitespace/fullwidth) are one owner for the k-anonymity
+count, never several. Non-finite values, clip or epsilon, bool or
+fractional counts, bare-string scopes and empty owners are refused
+before any number leaves; a NaN sum with a passed dominance guard
+is a leak-shaped failure, not a release. True alias accounts need
+operator identity proofing and stay undecided.

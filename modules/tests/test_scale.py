@@ -313,6 +313,49 @@ class ConsentGateTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             bare.release("m", epsilon=1.0)
 
+    def test_respelled_owner_is_one_owner_for_k(self):
+        gate = ConsentGate(k=3)
+        for owner in ("alice", " Alice ", "ALICE"):
+            gate.grant(owner)
+            self.assertTrue(gate.contribute(owner, "m", 10)["accepted"])
+        out = gate.release("m")
+        self.assertFalse(out["released"])  # one owner, not three
+        gate.revoke(" ALICE ")
+        self.assertFalse(gate.contribute("alice", "m", 10)["accepted"])
+
+    def test_degenerate_numbers_never_release(self):
+        for bad in (float("nan"), float("inf"), -1, True, "5"):
+            gate = ConsentGate(k=2)
+            for owner in ("a", "b"):
+                gate.grant(owner)
+                self.assertFalse(gate.contribute(owner, "m", bad)["accepted"])
+            self.assertFalse(gate.release("m")["released"])
+        for kwargs in ({"k": 2.5}, {"k": True}, {"k": 2, "clip_value": -1},
+                       {"k": 2, "clip_value": float("nan")},
+                       {"k": 2, "max_dominance": float("nan")}):
+            with self.assertRaises(ValueError):
+                ConsentGate(**kwargs)
+        gate = ConsentGate(k=2, clip_value=10)
+        for owner in ("a", "b"):
+            gate.grant(owner)
+            gate.contribute(owner, "m", 5, count=1)
+            self.assertFalse(gate.contribute(owner, "m", 5, count=True)["accepted"])
+            self.assertFalse(gate.contribute(owner, "m", 5, count=1.9)["accepted"])
+        for epsilon in (float("nan"), float("inf"), 0, -1):
+            with self.assertRaises(ValueError):
+                gate.release("m", epsilon=epsilon, seed=1)
+
+    def test_malformed_identity_and_scopes_rejected(self):
+        gate = ConsentGate(k=2)
+        for owner in ("", "  ", None, 7):
+            with self.assertRaises(ValueError):
+                gate.grant(owner)
+        with self.assertRaises(ValueError):
+            gate.grant("a", scopes="aggregate_learning")  # not per-character
+        with self.assertRaises(ValueError):
+            gate.grant("a", expires_at="9999")
+        self.assertFalse(gate.contribute_record({"owner": "a"})["accepted"])
+
 
 class CapacityTest(unittest.TestCase):
     def test_numbers_are_internally_consistent(self):

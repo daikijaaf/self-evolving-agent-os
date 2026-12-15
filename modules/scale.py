@@ -34,6 +34,7 @@ import json
 import math
 import random
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 # --------------------------------------------------------------------------
@@ -875,6 +876,26 @@ class SkillRegistry:
 _CONTRIBUTION_FIELDS = {"owner", "metric", "value", "count", "ts"}
 
 
+def _canon_consent_id(value, name):
+    # Identity is canonical: "alice", " Alice " and fullwidth spellings
+    # are one owner; respelling must not inflate the k-anonymity count.
+    if not isinstance(value, str):
+        raise ValueError(f"{name} must be a non-empty string")
+    text = unicodedata.normalize("NFKC", value)
+    text = "".join(c for c in text if unicodedata.category(c) != "Cf")
+    text = " ".join(text.casefold().split())
+    if not text:
+        raise ValueError(f"{name} must be a non-empty string")
+    return text
+
+
+def _finite_number(value, name):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number")
+    return float(value)
+
+
 class ConsentGate:
     """Aggregate-only learning across owners, behind explicit consent.
 
@@ -903,10 +924,15 @@ class ConsentGate:
     """
 
     def __init__(self, k=25, max_dominance=0.5, clip_value=None):
-        if k < 2:
-            raise ValueError("k must be >= 2; k=1 is not anonymisation")
+        if isinstance(k, bool) or not isinstance(k, int) or k < 2:
+            raise ValueError("k must be an int >= 2; k=1 is not anonymisation")
+        max_dominance = _finite_number(max_dominance, "max_dominance")
         if not 0 < max_dominance <= 1:
             raise ValueError("max_dominance must be in (0, 1]")
+        if clip_value is not None:
+            clip_value = _finite_number(clip_value, "clip_value")
+            if clip_value <= 0:
+                raise ValueError("clip_value must be positive")
         self.k = k
         self.max_dominance = max_dominance
         self.clip_value = clip_value
@@ -916,12 +942,22 @@ class ConsentGate:
 
     def grant(self, owner, scopes=("aggregate_learning",),
               expires_at=None):
+        owner = _canon_consent_id(owner, "owner")
+        if isinstance(scopes, (str, bytes)) or scopes is None:
+            raise ValueError("scopes must be a collection of scope names")
+        scopes = [_canon_consent_id(scope, "scope") for scope in scopes]
+        if not scopes:
+            raise ValueError("scopes must not be empty")
+        if expires_at is not None:
+            expires_at = _finite_number(expires_at, "expires_at")
         entry = self._consent.setdefault(owner, {})
         for scope in scopes:
             entry[scope] = expires_at
         return {"owner": owner, "scopes": sorted(entry)}
 
     def revoke(self, owner, scope="aggregate_learning"):
+        owner = _canon_consent_id(owner, "owner")
+        scope = _canon_consent_id(scope, "scope")
         entry = self._consent.get(owner, {})
         entry.pop(scope, None)
         return {"owner": owner, "scopes": sorted(entry)}
@@ -935,12 +971,21 @@ class ConsentGate:
 
     def contribute(self, owner, metric, value, count=1, now=0.0,
                    scope="aggregate_learning"):
+        owner = _canon_consent_id(owner, "owner")
+        metric = _canon_consent_id(metric, "metric")
+        scope = _canon_consent_id(scope, "scope")
+        now = _finite_number(now, "now")
         if not self._consented(owner, scope, now):
             return {"accepted": False,
                     "reason": "no live consent for this scope"}
-        if value < 0 or count <= 0:
+        # NaN/inf passed the old < 0 check and released as NaN/inf sums
+        # with the dominance guard silently bypassed.
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value < 0 \
+                or isinstance(count, bool) or not isinstance(count, int) \
+                or count <= 0:
             return {"accepted": False,
-                    "reason": "value must be >= 0 and count > 0"}
+                    "reason": "value must be finite >= 0 and count a positive int"}
         self._contributions.append(
             {"owner": owner, "metric": metric, "value": float(value),
              "count": int(count), "ts": now, "scope": scope})
@@ -949,6 +994,9 @@ class ConsentGate:
     def contribute_record(self, record: dict, now=0.0,
                           scope="aggregate_learning"):
         """Dict entry point with a strict field allowlist."""
+        if not isinstance(record, dict) or not {"owner", "metric", "value"} <= set(record):
+            return {"accepted": False,
+                    "reason": "record needs owner, metric and value"}
         extra = set(record) - _CONTRIBUTION_FIELDS
         if extra:
             return {"accepted": False,
@@ -960,10 +1008,20 @@ class ConsentGate:
 
     def release(self, metric, now=0.0, scope="aggregate_learning",
                 epsilon=None, seed=None):
+        metric = _canon_consent_id(metric, "metric")
+        scope = _canon_consent_id(scope, "scope")
+        now = _finite_number(now, "now")
+        # Revalidate: post-construction mutation must not reopen the gate.
+        if isinstance(self.k, bool) or not isinstance(self.k, int) or self.k < 2:
+            raise ValueError("k must be an int >= 2")
+        if self.clip_value is not None and _finite_number(
+                self.clip_value, "clip_value") <= 0:
+            raise ValueError("clip_value must be positive")
         if epsilon is not None:
             if self.clip_value is None:
                 raise ValueError("differential privacy needs clip_value "
                                  "to bound sensitivity")
+            epsilon = _finite_number(epsilon, "epsilon")
             if epsilon <= 0:
                 raise ValueError("epsilon must be positive")
         per_owner: dict[str, list] = {}
