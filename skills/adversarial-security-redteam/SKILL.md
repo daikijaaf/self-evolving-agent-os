@@ -43,3 +43,16 @@ proxy tier. Private data never goes to free routes.
 ## Implementation status
 crucible suites integration. Playbook governs judgment; runnable helpers are tripwires and
 bookkeeping, not understanding. Gaps stated, not papered over.
+
+## Canonical identity for forbidden-claim gates (v1.165, docs/163)
+A forbidden set keyed on exact spelling is a list of spellings,
+not a guard. Canonicalize metric/evidence identity before lookup:
+NFKC, format/control characters as separators (deleting ZWSP
+creates the concatenated bypass "humangold"), every
+non-alphanumeric run as one separator. Keep name checks separate
+from metric canon: a labeler needs one Unicode letter/digit, so
+Japanese names pass and invisible/combining/punctuation-only
+names refuse. Concatenation, homoglyphs and synonyms stay
+undecided residuals, never claimed closed. Verify a commander's
+spec by executing it before implementing; two of three rounds
+this cycle failed that check.

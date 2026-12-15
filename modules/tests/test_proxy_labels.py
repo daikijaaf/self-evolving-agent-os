@@ -54,5 +54,34 @@ class TestProxyLabels(unittest.TestCase):
             {"a": "risk"})
         self.assertEqual(r["n"], 1)
 
+    def test_separator_and_invisible_respelling_do_not_raise(self):
+        # docs/163: every non-alphanumeric run is one separator and
+        # format/control chars separate instead of deleting.
+        for m in ("human__gold", "human.gold", "human/gold",
+                  "human\u200bgold", "human\u00adgold",
+                  "human\ufeffgold", "ｈｕｍａｎ＿ｇｏｌｄ",
+                  "human\x00gold", "real.chat.precision"):
+            self.assertFalse(claim_allowed(m, "proxy", 100)["allowed"], m)
+        # Concatenated/synonym names stay distinct: undecided.
+        self.assertTrue(claim_allowed("humangold", "proxy", 100)["allowed"])
+
+    def test_labeler_needs_visible_name_and_bool_id_refused(self):
+        for labeler in ("\u200b\ufeff", "\u0301", "---", "\x00\x01"):
+            with self.assertRaises(ValueError):
+                make_proxy_record("a", "action", labeler=labeler)
+        r = make_proxy_record("a", "action", labeler="ジェフラ")
+        self.assertEqual(r["labeler"], "ジェフラ")
+        with self.assertRaises(ValueError):
+            score_proxy([{"id": 1, "predicted": "action"}],
+                        [{"id": True, "proxy_label": "action"}])
+        with self.assertRaises(ValueError):
+            score_proxy([{"id": True, "predicted": "action"}],
+                        [{"id": 1, "proxy_label": "action"}])
+        s = score_proxy([{"id": 1, "predicted": "action"},
+                         {"id": "1", "predicted": "risk"}],
+                        [{"id": 1, "proxy_label": "action"},
+                         {"id": "1", "proxy_label": "risk"}])
+        self.assertEqual(s["exact_match"], 2)
+
 if __name__ == "__main__":
     unittest.main()

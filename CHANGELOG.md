@@ -1,3 +1,15 @@
+## 1.165.0
+- Proxy-label canonical identity (docs/163): claim_allowed allowed
+  proxy evidence for human__gold, human.gold, human<ZWSP>gold,
+  fullwidth and human/gold respellings; invisible-only labeler
+  accepted; score_proxy matched id True to id 1. Separator
+  canonicalization (NFKC, format/control as separators, non-alnum
+  runs to one underscore), visible-name labeler check, bool-id
+  refusal in score_proxy. Concatenation/homoglyphs/synonyms and
+  evidence provenance undecided. Claude commanded in 3 rounds,
+  Muse probed/verified/implemented. Degrees held soul 81 /
+  vessel 90 / proof 31; Update.
+
 ## 1.164.0
 - Thought-ledger canonical identity (docs/162): outcome replay
   dedupe was exact detail match, so case/whitespace/format

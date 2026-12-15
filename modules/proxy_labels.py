@@ -8,6 +8,8 @@ real_chat precision, link hit rate, happiness, or calibration.
 Those move only on authenticated human labels / observed outcomes.
 """
 from __future__ import annotations
+import re
+import unicodedata
 from collections import Counter
 
 KINDS = ("action", "decision", "question", "risk", "commitment",
@@ -18,9 +20,30 @@ PROXY_FORBIDDEN_CLAIMS = {"human_gold", "human_labels",
 
 
 def _canon(name):
+    # Metric/evidence identity (docs/163): NFKC first (fullwidth
+    # folds to ASCII), format/control characters are separators,
+    # not deletions (deleting ZWSP turned "human<ZWSP>gold" into
+    # the concatenated "humangold", still outside the forbidden
+    # set), and every run of non-ASCII-alphanumeric is one
+    # separator, so "human__gold", "human.gold" and "human/gold"
+    # are the same metric as "human_gold". Concatenated
+    # "humangold", homoglyphs and synonyms stay distinct names:
+    # undecided, not claimed closed.
     if not isinstance(name, str):
         return ""
-    return "_".join(name.strip().casefold().replace("-", " ").split())
+    s = unicodedata.normalize("NFKC", name)
+    s = "".join(" " if unicodedata.category(c) in ("Cf", "Cc") else c
+                for c in s)
+    return re.sub(r"[^a-zA-Z0-9]+", "_", s).strip("_").casefold()
+
+
+def _has_visible_name(text):
+    # A labeler name needs at least one letter or digit (Unicode
+    # L*/N*) after NFKC: Japanese names pass, while ZWSP/BOM-only,
+    # combining-mark-only, punctuation-only and control-only
+    # strings name nobody a third party could identify.
+    s = unicodedata.normalize("NFKC", text)
+    return any(unicodedata.category(c)[0] in ("L", "N") for c in s)
 
 
 def _valid_id(row_id):
@@ -33,7 +56,7 @@ def make_proxy_record(row_id, kind, labeler="owner-proxy-agent"):
         raise ValueError(f"unknown kind {kind!r}")
     if not _valid_id(row_id):
         raise ValueError("proxy record needs a non-blank id")
-    if not isinstance(labeler, str) or not labeler.strip():
+    if not isinstance(labeler, str) or not _has_visible_name(labeler):
         raise ValueError("proxy record needs a named labeler")
     return {"id": row_id, "proxy_label": kind, "labeler": labeler,
             "evidence_kind": "proxy", "human_gold": False}
@@ -43,6 +66,10 @@ def score_proxy(queue_rows, proxy_rows):
     """Machine prediction vs proxy labels. Not a human-gold score."""
     pred = {}
     for r in queue_rows:
+        if isinstance(r.get("id"), bool):
+            # True == 1 in Python: a bool id silently matched the
+            # integer id 1 and scored as the same row (docs/163).
+            raise ValueError("queue row id must not be bool")
         if not _valid_id(r.get("id")):
             raise ValueError("queue row needs a non-blank id")
         p = r.get("predicted") or "none"
@@ -54,6 +81,8 @@ def score_proxy(queue_rows, proxy_rows):
     seen = {}
     unique_proxy = []
     for r in proxy_rows:
+        if isinstance(r.get("id"), bool):
+            raise ValueError("proxy row id must not be bool")
         if not _valid_id(r.get("id")):
             raise ValueError("proxy row needs a non-blank id")
         if r.get("proxy_label") not in KINDS:
