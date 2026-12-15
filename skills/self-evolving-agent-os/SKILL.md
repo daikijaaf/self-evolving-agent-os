@@ -966,3 +966,14 @@ confidence True read 1.0. Canonical text (NFKC+format-strip),
 adjacent-negation scope, JA claim/disclosure patterns, exact-True
 verification, finite non-bool guards. Soul 81 / vessel 90 / proof
 31 held; Update, not Evolution.
+
+## Credibility temporal integrity (v1.155, docs/153)
+Evidence must not leak from the future into a past score:
+corroboration/outcome/correction stamped a year ahead moved a
+now=0 score (0.821 to 0.873/0.934/0.405) and source-trust mutation
+leaked too, contaminating backtests. Evidence counts only at or
+after its timestamp (future_evidence_ignored), Source.trust_at(now)
+replays timestamped events, future validation does not freshen,
+anchor never moves back, negative ranking weights (credibility 0.1
+ranked first) refuse. Soul 81 / vessel 90 / proof 31 held; Update,
+not Evolution.

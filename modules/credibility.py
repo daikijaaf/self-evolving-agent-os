@@ -148,6 +148,8 @@ class Source:
         if self.alpha <= 0 or self.beta <= 0:
             raise ValueError("alpha/beta must be > 0")
         self._prior_strength = self.alpha + self.beta
+        self._prior_alpha, self._prior_beta = self.alpha, self.beta
+        self._events = []  # (at, d_alpha, d_beta): trust as of a time
         # Identity is canonical: "Wire" / "wire " / "WIRE" are one
         # origin, not three independent corroborations (docs/114).
         self.independence_key = _canon(self.independence_key) \
@@ -162,17 +164,36 @@ class Source:
         """Recorded outcome weight beyond the prior."""
         return max(0.0, self.alpha + self.beta - self._prior_strength)
 
-    def record_outcome(self, score, weight=1.0):
+    def trust_at(self, now):
+        """Trust from prior + events at or before ``now`` only.
+
+        Scoring an item as of a past time must not leak outcomes or
+        corrections recorded later (backtest contamination, docs/153):
+        before this, a future correction lowered source trust in a
+        score computed at now=0. Direct calls without ``at`` are
+        stamped 0, the epoch every default ``now`` uses."""
+        now = _finite(now, "now")
+        a, b = self._prior_alpha, self._prior_beta
+        for at, da, db in self._events:
+            if at <= now:
+                a, b = a + da, b + db
+        return a / (a + b)
+
+    def record_outcome(self, score, weight=1.0, at=0.0):
         """score in [0,1]: 1 correct, 0 wrong, partial in between."""
         s, w = _clamp(score), _finite(weight, "weight")
         if w <= 0:
             raise ValueError("weight must be > 0")
+        at = _finite(at, "at")
         self.alpha += w * s
         self.beta += w * (1.0 - s)
+        self._events.append((at, w * s, w * (1.0 - s)))
         return self.trust
 
-    def record_correction(self, severity=0.5):
-        self.beta += 2.0 * _clamp(severity)
+    def record_correction(self, severity=0.5, at=0.0):
+        d = 2.0 * _clamp(severity)
+        self.beta += d
+        self._events.append((_finite(at, "at"), 0.0, d))
         return self.trust
 
 
@@ -263,6 +284,9 @@ class Item:
         if not isinstance(self.synthetic, bool) \
                 or not isinstance(self.pinned, bool):
             raise ValueError("synthetic/pinned must be bool")
+        if isinstance(self.derived_from, (str, bytes)):
+            # "abc" would silently become parents ('a','b','c').
+            raise ValueError("derived_from must be a sequence of ids")
         self.derived_from = tuple(self.derived_from)
 
     @property
@@ -278,12 +302,21 @@ class Item:
             else self.last_validated_at
 
 
+def _anchor_as_of(item: Item, now: float) -> float:
+    """Freshness anchor as of ``now``: a validation stamped in the
+    future has not happened yet, so the anchor stays at creation."""
+    if item.last_validated_at is not None \
+            and item.last_validated_at <= now:
+        return item.last_validated_at
+    return item.created_at
+
+
 def freshness(item: Item, now: float) -> float:
     """0.5 ** (age / half-life); pinned and timeless kinds stay 1."""
     now = _finite(now, "now")
     if item.pinned or math.isinf(item.half_life):
         return 1.0
-    age_days = max(0.0, (now - item.anchor_at) / 86400.0)
+    age_days = max(0.0, (now - _anchor_as_of(item, now)) / 86400.0)
     return 0.5 ** (age_days / item.half_life)
 
 
@@ -334,20 +367,28 @@ def credibility(item: Item, sources=None, now=0.0, parent_scores=None):
     """
     now = _finite(now, "now")
     origin = _resolve_source(sources, item.source_id)
+    origin_trust = origin.trust_at(now)
     terms = {}
-    terms["source_trust"] = 0.75 * _logit(origin.trust)
+    terms["source_trust"] = 0.75 * _logit(origin_trust)
     terms["asserted"] = 0.35 * _logit(item.asserted_confidence)
 
     # Corroboration independence: one vote per independence_key.
     # The origin cannot corroborate itself: its independence group is
     # already counted as the source term.
+    # Evidence stamped after ``now`` does not exist yet as of ``now``:
+    # counting it leaks the future into a past score (docs/153).
+    future_ignored = sum(
+        1 for ev in (*item.corroborations, *item.outcomes,
+                     *item.corrections) if ev.at > now)
     best_by_key, duplicates = {}, 0
     for c in item.corroborations:
+        if c.at > now:
+            continue
         src = _resolve_source(sources, c.source_id)
         if src.independence_key == origin.independence_key:
             duplicates += 1
             continue
-        contrib = c.stance * c.strength * 1.6 * (src.trust - 0.25)
+        contrib = c.stance * c.strength * 1.6 * (src.trust_at(now) - 0.25)
         key = src.independence_key
         if key in best_by_key:
             duplicates += 1
@@ -361,22 +402,26 @@ def credibility(item: Item, sources=None, now=0.0, parent_scores=None):
         sum(v * 0.75 ** i for i, v in enumerate(supports))
         + sum(v * 0.75 ** i for i, v in enumerate(refutes)))
 
-    n_out = sum(o.weight for o in item.outcomes)
+    past_outcomes = [o for o in item.outcomes if o.at <= now]
+    n_out = sum(o.weight for o in past_outcomes)
     if n_out > 0:
-        acc = (1.0 + sum(o.weight * o.score for o in item.outcomes)) \
+        acc = (1.0 + sum(o.weight * o.score for o in past_outcomes)) \
             / (2.0 + n_out)
         terms["outcome_accuracy"] = 2.2 * (acc - 0.5) * n_out / (n_out + 3.0)
     else:
         acc = None
         terms["outcome_accuracy"] = 0.0
 
-    penalty = 0.0
+    penalty, n_corr = 0.0, 0
     for corr in item.corrections:
+        if corr.at > now:
+            continue
+        n_corr += 1
         age_days = max(0.0, (now - corr.at) / 86400.0)
         p = 1.2 * corr.severity * 0.5 ** (age_days
                                            / _CORRECTION_HALF_LIFE_DAYS)
         if item.last_validated_at is not None \
-                and corr.at <= item.last_validated_at:
+                and corr.at <= item.last_validated_at <= now:
             p *= _ADDRESSED_FACTOR   # corrected, then revalidated
         penalty += p
     terms["correction_history"] = -min(3.0, penalty)
@@ -399,14 +444,16 @@ def credibility(item: Item, sources=None, now=0.0, parent_scores=None):
     return {
         "id": item.id, "kind": item.kind, "score": round(score, 6),
         "belief": round(belief, 6), "freshness": round(fresh, 6),
-        "age_days": round(max(0.0, (now - item.anchor_at) / 86400.0), 4),
+        "age_days": round(max(0.0, (now - _anchor_as_of(item, now))
+                              / 86400.0), 4),
         "band": band(score), "forgetting": forgetting_state(score),
         "components": {k: round(v, 6) for k, v in terms.items()},
-        "source_trust": round(origin.trust, 6),
+        "source_trust": round(origin_trust, 6),
         "independent_groups": len(best_by_key),
         "duplicate_corroborations_ignored": duplicates,
         "outcome_accuracy": None if acc is None else round(acc, 6),
-        "outcome_n": n_out, "corrections": len(item.corrections),
+        "outcome_n": n_out, "corrections": n_corr,
+        "future_evidence_ignored": future_ignored,
         "caps_applied": caps, "retained": True,
     }
 
@@ -452,9 +499,15 @@ class CredibilityEngine:
     def _item(self, item_id) -> Item:
         return self.items[item_id]          # KeyError is honest
 
+    def _event_item(self, item_id, now):
+        item = self._item(item_id)
+        if _finite(now, "now") < item.created_at:
+            raise ValueError("evidence cannot predate the item")
+        return item
+
     def corroborate(self, item_id, source_id, stance=1, strength=1.0,
                     now=0.0):
-        self._item(item_id).corroborations.append(
+        self._event_item(item_id, now).corroborations.append(
             Corroboration(source_id, stance, strength, _finite(now, 'now')))
         return self.score(item_id, now=now)
 
@@ -464,26 +517,35 @@ class CredibilityEngine:
         trust, so a source that keeps being wrong decays everywhere.
         Synthetic items record the outcome but move nothing operational,
         mirroring thought_ledger's synthetic isolation."""
-        item = self._item(item_id)
+        if not isinstance(update_source, bool):
+            raise ValueError("update_source must be bool")
+        item = self._event_item(item_id, now)
         item.outcomes.append(Outcome(score, _finite(now, 'now'), weight))
         if update_source and not item.synthetic \
                 and item.source_id in self.sources:
-            self.sources[item.source_id].record_outcome(score, weight)
+            self.sources[item.source_id].record_outcome(
+                score, weight, at=now)
         return self.score(item_id, now=now)
 
     def record_correction(self, item_id, severity=0.5, now=0.0, note="",
                           update_source=True):
-        item = self._item(item_id)
+        if not isinstance(update_source, bool):
+            raise ValueError("update_source must be bool")
+        item = self._event_item(item_id, now)
         item.corrections.append(Correction(severity, _finite(now, 'now'), note))
         if update_source and not item.synthetic \
                 and item.source_id in self.sources:
-            self.sources[item.source_id].record_correction(severity)
+            self.sources[item.source_id].record_correction(
+                severity, at=now)
         return self.score(item_id, now=now)
 
     def revalidate(self, item_id, now, source_id=None):
         """Freshness anchor moves to now (revival from any decay band);
         optionally the revalidator also corroborates."""
-        item = self._item(item_id)
+        item = self._event_item(item_id, now)
+        if item.last_validated_at is not None \
+                and _finite(now, 'now') < item.last_validated_at:
+            raise ValueError("revalidation cannot move the anchor back")
         item.last_validated_at = _finite(now, 'now')
         if source_id:
             item.corroborations.append(
@@ -562,6 +624,14 @@ def retrieval_rank(candidates, sources=None, items=None, now=0.0,
     credibility_weight = _finite(credibility_weight,
                                  "credibility_weight")
     min_credibility = _finite(min_credibility, "min_credibility")
+    if relevance_weight < 0 or credibility_weight < 0:
+        # A negative exponent ranked the least credible / least
+        # relevant candidate first (combined 9.0 for cred 0.1).
+        raise ValueError("ranking weights must be >= 0")
+    if relevance_weight == 0 and credibility_weight == 0:
+        raise ValueError("at least one ranking weight must be > 0")
+    if not 0.0 <= min_credibility <= 1.0:
+        raise ValueError("min_credibility must be in 0..1")
     rows = []
     for cand, relevance in candidates:
         cred = _as_score(cand, sources, items, now)
@@ -590,8 +660,11 @@ def label_state(votes, sources=None, now=0.0):
     vote wins by high prior trust, and can be outvoted by enough
     independent corroboration or undone by its own outcome record.
     """
+    now = _finite(now, "now")
     best_by_group = {}
     for v in votes:
+        if _finite(v.get("at", now), "at") > now:
+            continue  # a vote cast in the future has not been cast
         src = _resolve_source(sources, v.get("source_id", ""))
         item = Item(id=f"vote:{src.id}:{v['label']}", kind="label",
                     source_id=src.id,
@@ -642,6 +715,15 @@ def label_state_from_rows(rows, sources=None, now=0.0):
     return label_state(votes, sources=sources, now=now)
 
 
+def _row_bool(v):
+    # bool("false") is True: a stored string must not flip isolation.
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, int) and v in (0, 1):
+        return bool(v)
+    raise ValueError(f"expected bool or 0/1, got {v!r}")
+
+
 def thought_from_row(row, created_at=0.0):
     """thought_ledger thought row -> Item. Stored weight is ignored:
     weight is derived, never read back as truth."""
@@ -649,7 +731,7 @@ def thought_from_row(row, created_at=0.0):
                 source_id=row.get("source", "auto"),
                 asserted_confidence=_clamp(row.get("confidence", 0.7)),
                 created_at=_finite(row.get("created_at", created_at), "created_at"),
-                synthetic=bool(row.get("synthetic", 0)))
+                synthetic=_row_bool(row.get("synthetic", 0)))
 
 
 def thought_weight(item_or_row, sources=None, now=0.0, items=None):

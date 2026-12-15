@@ -6,7 +6,7 @@ from credibility import (UNIFICATION_MAP, CredibilityEngine, Item, Source,
                          derived_credibility, forgetting_state, label_state,
                          label_state_from_rows, memory_view,
                          prediction_confidence, psych_view, retrieval_rank,
-                         thought_weight)
+                         thought_from_row, thought_weight)
 
 DAY = 86400.0
 
@@ -392,6 +392,54 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(band(0.9), "established")
         self.assertEqual(decision_gate(0.95, stakes="high")["route"],
                          "proxy")
+
+    def test_future_evidence_does_not_leak_into_past_score(self):
+        # docs/153: corroboration/outcome/correction stamped a year
+        # ahead moved a score computed at now=0 (0.821 -> 0.873 /
+        # 0.934 / 0.405), and the source-trust mutation leaked too.
+        # Backtests scoring as of a past time were contaminated.
+        eng = CredibilityEngine()
+        eng.add_source(Source("wire", kind="official"))
+        eng.add_source(Source("blog", kind="web"))
+        eng.add_item(Item("f", kind="data", source_id="wire",
+                          asserted_confidence=0.8, created_at=0))
+        base = eng.score("f", now=0)["score"]
+        eng.corroborate("f", "blog", now=365 * DAY)
+        eng.record_outcome("f", 1.0, now=365 * DAY, weight=10)
+        eng.record_correction("f", 1.0, now=365 * DAY)
+        past = eng.score("f", now=0)
+        self.assertEqual(past["score"], base)
+        self.assertEqual(past["source_trust"], 0.8)
+        self.assertEqual(past["future_evidence_ignored"], 3)
+        self.assertEqual(past["corrections"], 0)
+        # Future validation does not freshen the past either.
+        eng.revalidate("f", now=365 * DAY)
+        self.assertEqual(eng.score("f", now=0)["score"], base)
+        with self.assertRaises(ValueError):
+            eng.revalidate("f", now=DAY)  # anchor never moves back
+        with self.assertRaises(ValueError):
+            eng.record_outcome("f", 1.0, now=-1)  # predates item
+        with self.assertRaises(ValueError):
+            eng.record_outcome("f", 1.0, now=0, update_source="no")
+        # A vote cast in the future has not been cast.
+        self.assertEqual(
+            label_state([{"label": "a", "source_id": "o",
+                          "at": 365 * DAY}],
+                        sources={"o": Source("o", kind="owner")},
+                        now=0)["state"], "unresolved")
+        # Negative ranking weights inverted retrieval (cred 0.1 first).
+        with self.assertRaises(ValueError):
+            retrieval_rank([(0.1, 0.9)], credibility_weight=-1)
+        with self.assertRaises(ValueError):
+            retrieval_rank([(0.1, 0.9)], relevance_weight=0,
+                           credibility_weight=0)
+        with self.assertRaises(ValueError):
+            Item("x", derived_from="abc")
+        with self.assertRaises(ValueError):
+            thought_from_row({"synthetic": "false"})
+        # Normal paths unchanged.
+        self.assertEqual(
+            retrieval_rank([(0.9, 0.9), (0.1, 0.9)])[0]["id"], 0.9)
 
     def test_unification_map_covers_each_adapter(self):
         text = " ".join(m["mechanism"] + m["replaced_by"]
