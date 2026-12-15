@@ -997,3 +997,13 @@ worker overwrite. Future heartbeat reads "suspect", never alive
 for quorum. Schedule revalidates mutable Job/Worker fields.
 Gate hardening = detached accumulation (docs/87/88), not phase
 progress; proof 31 held; Update, not Evolution.
+
+## Professional numeric integrity (v1.158, docs/156)
+Bookkeeping numbers refuse unmeasured inputs: irr([nan,100]) returned
+the 10.0 search bound as a measured IRR, pipeline probability 2
+weighted double the amount, risk_score(nan,5) banded low, describe
+read "123" as three observations and crashed on NaN. One finite
+non-bool guard at every numeric entry point in professional.py;
+probability [0,1], risk [1,5], rate > -1, irr sign change or None,
+missing None/"" still skipped in stats. Gate hardening = detached
+accumulation (docs/87/88), not phase progress; proof 31 held; Update.

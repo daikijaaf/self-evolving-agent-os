@@ -52,4 +52,25 @@ class TestProfessional(unittest.TestCase):
             for section in ("## Workflow","## Quality gates","## Metrics",
                             "## Standing stops","## Implementation status"):
                 self.assertIn(section,text,slug)
+    def test_degenerate_inputs_refuse(self):
+        # docs/156: unmeasured inputs never claim a statistic/score.
+        nan,inf=float("nan"),float("inf")
+        for fn in (lambda:P.describe([1,nan,3]),lambda:P.describe([True,"2"]),
+                   lambda:P.describe("123"),lambda:P.correlation([1,2,3],[1,nan,3]),
+                   lambda:P.correlation([1,2,3],[1,2]),
+                   lambda:P.linear_regression([1,2,3],[1,inf,3]),
+                   lambda:P.npv(-1,[100,100]),lambda:P.npv(0.1,[100,nan]),
+                   lambda:P.npv(True,[100,100]),lambda:P.irr([nan,100]),
+                   lambda:P.pipeline_forecast([{"amount":100,"probability":2}]),
+                   lambda:P.pipeline_forecast([{"amount":nan,"probability":0.5}]),
+                   lambda:P.pipeline_forecast([{"amount":100}]),
+                   lambda:P.risk_score(nan,5),lambda:P.risk_score(0,6),
+                   lambda:P.risk_score(True,5),
+                   lambda:P.schedule_conflicts([{"title":"a","start":"2026-01-02","end":"2026-01-01"}]),
+                   lambda:P.schedule_conflicts([{"title":"","start":"","end":""}])):
+            with self.assertRaises(ValueError): fn()
+        self.assertIsNone(P.irr([100,100]))  # no sign change: unmeasured, not bound
+        self.assertEqual(P.describe([1,None,"",3])["n"],2)  # missing still skipped
+        c=P.describe_csv("a\n1\nnan\ninf\n3\n")
+        self.assertEqual(c["columns"]["a"]["numeric"]["n"],2)
 if __name__=="__main__": unittest.main()

@@ -17,8 +17,30 @@ import csv, io, math, os, re, shutil, statistics, subprocess, zipfile
 from xml.sax.saxutils import escape
 
 # ---------- statistics / data science ----------
+def _num(v,name="value"):
+    """Finite non-bool number or raise: NaN/inf/bool/string inputs are
+    unmeasured, never a claimed statistic, forecast or score."""
+    if isinstance(v,bool) or not isinstance(v,(int,float)):
+        raise ValueError(f"{name} must be a finite number, got {type(v).__name__}")
+    x=float(v)
+    if not math.isfinite(x): raise ValueError(f"{name} must be finite, got {v!r}")
+    return x
+
+def _series(values,name="values"):
+    if isinstance(values,(str,bytes,dict)) or values is None:
+        raise ValueError(f"{name} must be a collection of numbers")
+    return [_num(v,name) for v in values if v is not None and v!=""]
+
+def _pairs(xs,ys):
+    if isinstance(xs,(str,bytes,dict)) or isinstance(ys,(str,bytes,dict)) or xs is None or ys is None:
+        raise ValueError("xs/ys must be collections of numbers")
+    xs,ys=list(xs),list(ys)
+    if len(xs)!=len(ys): raise ValueError("xs and ys must have equal length")
+    return [(_num(x,"x"),_num(y,"y")) for x,y in zip(xs,ys)
+            if x not in (None,"") and y not in (None,"")]
+
 def describe(values):
-    xs=[float(v) for v in values if v is not None and v!=""]
+    xs=_series(values)
     if not xs: return {"n":0}
     xs.sort()
     q=lambda p: xs[min(len(xs)-1,int(p*len(xs)))]
@@ -28,7 +50,7 @@ def describe(values):
             "p75":q(.75),"max":xs[-1]}
 
 def correlation(xs,ys):
-    pairs=[(float(x),float(y)) for x,y in zip(xs,ys) if x not in (None,"") and y not in (None,"")]
+    pairs=_pairs(xs,ys)
     if len(pairs)<3: return None
     mx=statistics.fmean(p[0] for p in pairs); my=statistics.fmean(p[1] for p in pairs)
     num=sum((x-mx)*(y-my) for x,y in pairs)
@@ -36,23 +58,26 @@ def correlation(xs,ys):
     return num/den if den else None
 
 def linear_regression(xs,ys):
-    pairs=[(float(x),float(y)) for x,y in zip(xs,ys) if x not in (None,"") and y not in (None,"")]
+    pairs=_pairs(xs,ys)
     if len(pairs)<2: return None
     mx=statistics.fmean(p[0] for p in pairs); my=statistics.fmean(p[1] for p in pairs)
     den=sum((x-mx)**2 for x,y in pairs)
     if not den: return None
     slope=sum((x-mx)*(y-my) for x,y in pairs)/den
     return {"slope":slope,"intercept":my-slope*mx,"n":len(pairs),
-            "r":correlation(xs,ys)}
+            "r":correlation([p[0] for p in pairs],[p[1] for p in pairs])}
 
 def describe_csv(text):
+    if not isinstance(text,str): raise ValueError("text must be str")
     rows=list(csv.DictReader(io.StringIO(text)))
     out={"rows":len(rows),"columns":{}}
     for col in (rows[0].keys() if rows else []):
         vals=[r[col] for r in rows]
         nums=[]
         for v in vals:
-            try: nums.append(float(v))
+            try:
+                x=float(v)
+                if math.isfinite(x): nums.append(x)
             except (TypeError,ValueError): pass
         out["columns"][col]={"missing":sum(1 for v in vals if v in (None,"")),
                              "numeric":describe(nums) if len(nums)>=max(2,len(vals)//2) else None,
@@ -61,33 +86,79 @@ def describe_csv(text):
 
 # ---------- finance ----------
 def npv(rate,cashflows):
-    return sum(cf/(1+rate)**i for i,cf in enumerate(cashflows))
+    rate=_num(rate,"rate")
+    if rate<=-1: raise ValueError("rate must be > -1")
+    if isinstance(cashflows,(str,bytes,dict)) or cashflows is None:
+        raise ValueError("cashflows must be a collection of numbers")
+    cfs=[_num(c,"cashflow") for c in cashflows]
+    return sum(cf/(1+rate)**i for i,cf in enumerate(cfs))
 
 def irr(cashflows,lo=-0.9,hi=10.0):
-    flo,fhi=npv(lo,cashflows),npv(hi,cashflows)
+    lo,hi=_num(lo,"lo"),_num(hi,"hi")
+    if lo<=-1 or hi<=lo: raise ValueError("need -1 < lo < hi")
+    if isinstance(cashflows,(str,bytes,dict)) or cashflows is None:
+        raise ValueError("cashflows must be a collection of numbers")
+    cfs=[_num(c,"cashflow") for c in cashflows]
+    if len(cfs)<2 or not (any(c<0 for c in cfs) and any(c>0 for c in cfs)):
+        return None
+    flo,fhi=npv(lo,cfs),npv(hi,cfs)
+    if flo==0: return lo
+    if fhi==0: return hi
     if flo*fhi>0: return None
     for _ in range(200):
-        mid=(lo+hi)/2; fm=npv(mid,cashflows)
+        mid=(lo+hi)/2; fm=npv(mid,cfs)
         if flo*fm<=0: hi,fhi=mid,fm
         else: lo,flo=mid,fm
     return (lo+hi)/2
 
 def pipeline_forecast(deals):
-    """deals: [{amount, probability}] -> weighted + unweighted totals."""
-    return {"weighted":sum(d["amount"]*d["probability"] for d in deals),
-            "unweighted":sum(d["amount"] for d in deals),"n":len(deals)}
+    """deals: [{amount, probability}] -> weighted + unweighted totals.
+    Probability outside [0,1] is unmeasured, never a weighted claim."""
+    if isinstance(deals,(str,bytes,dict)) or deals is None:
+        raise ValueError("deals must be a collection of dicts")
+    weighted=unweighted=0.0; n=0
+    for d in deals:
+        if not isinstance(d,dict) or "amount" not in d or "probability" not in d:
+            raise ValueError("each deal needs amount and probability")
+        amount=_num(d["amount"],"amount"); prob=_num(d["probability"],"probability")
+        if not 0<=prob<=1: raise ValueError("probability must be in [0,1]")
+        weighted+=amount*prob; unweighted+=amount; n+=1
+    return {"weighted":weighted,"unweighted":unweighted,"n":n}
 
 def risk_score(likelihood,impact):
-    """1-5 scales -> score and band. Judgment inputs, arithmetic only."""
+    """1-5 scales -> score and band. Judgment inputs, arithmetic only.
+    Off-scale or NaN inputs refuse instead of banding low."""
+    likelihood,impact=_num(likelihood,"likelihood"),_num(impact,"impact")
+    if not (1<=likelihood<=5 and 1<=impact<=5):
+        raise ValueError("likelihood and impact must be in [1,5]")
     s=likelihood*impact
     return {"score":s,"band":"high" if s>=15 else "medium" if s>=6 else "low"}
 
 def schedule_conflicts(events):
-    """events: [{title,start,end}] ISO strings -> overlapping pairs."""
-    ev=sorted(events,key=lambda e:e["start"]); out=[]
-    for i,a in enumerate(ev):
-        for b in ev[i+1:]:
-            if b["start"]<a["end"]: out.append((a["title"],b["title"]))
+    """events: [{title,start,end}] ISO strings -> overlapping pairs.
+    Inverted, blank or unparseable intervals refuse: they manufactured
+    conflicts (or hid them) under lexicographic comparison."""
+    from datetime import datetime
+    if isinstance(events,(str,bytes,dict)) or events is None:
+        raise ValueError("events must be a collection of dicts")
+    ev=[]
+    for e in events:
+        if not isinstance(e,dict): raise ValueError("each event must be a dict")
+        title,start,end=e.get("title"),e.get("start"),e.get("end")
+        if not isinstance(title,str) or not title.strip():
+            raise ValueError("event title must be non-blank str")
+        try:
+            st=datetime.fromisoformat(start); en=datetime.fromisoformat(end)
+        except (TypeError,ValueError):
+            raise ValueError("event start/end must be ISO strings")
+        if (st.tzinfo is None)!=(en.tzinfo is None):
+            raise ValueError("event start/end timezone awareness must match")
+        if en<=st: raise ValueError("event end must be after start")
+        ev.append((st,en,title))
+    ev.sort(); out=[]
+    for i,(st,en,title) in enumerate(ev):
+        for st2,en2,title2 in ev[i+1:]:
+            if st2<en: out.append((title,title2))
             else: break
     return out
 
