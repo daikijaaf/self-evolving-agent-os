@@ -1,3 +1,13 @@
+## 1.161.0
+- Neural score/holdout integrity (docs/159): empty metrics scored
+  perfect, NaN/inf/out-of-range predictions clamped to perfect,
+  y=2 gave negative log-loss, single-class AUC read 0.5, the
+  holdout vault never checked its fingerprint (tampered labels
+  scored ~0, force="no" peeked, counters resettable), and NaN
+  asserted confidence predicted ~1.0. Finite/unit guards, freeze
+  verification, read-only counters. Degrees held soul 81 /
+  vessel 90 / proof 31; Update.
+
 ## 1.160.0
 - Vessel-hardening integrity (docs/158): string allowlist passed
   unlisted programs by substring, NaN escrow expiry never expired,

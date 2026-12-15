@@ -183,7 +183,7 @@ class DataAndHoldoutTest(unittest.TestCase):
         ex = generate_synthetic(n=100, seed=1)
         train, holdout, split = frozen_split(ex, seed=1)
         holdout[0].y = 1.0 - holdout[0].y
-        with self.assertRaises(AssertionError):
+        with self.assertRaises(ValueError):
             split.check(ex)
 
     def test_vault_is_one_shot(self):
@@ -259,6 +259,83 @@ class VesselTest(unittest.TestCase):
         joined = " ".join(HONEST_LIMITS)
         self.assertIn("not a foundation model", joined)
         self.assertIn("synthetic ceiling", joined)
+
+
+class ScoreHoldoutIntegrityTest(unittest.TestCase):
+    """docs/159: degenerate shapes scored perfect / peeked clean."""
+
+    def test_unmeasured_scores_refuse(self):
+        nan, inf = float("nan"), float("inf")
+        for preds, ys in [([], []), ([nan], [1]), ([inf], [1]),
+                          ([2.0], [1]), ([-1.0], [0]), ([True], [True]),
+                          ([1.0], [2]), (["0.9"], [1]),
+                          ([1.0, 0.0], [1])]:
+            with self.assertRaises(ValueError):
+                metrics(preds, ys)
+        with self.assertRaises(ValueError):
+            ece([0.5], [1], bins=0)
+        with self.assertRaises(ValueError):
+            ece([0.5], [1], bins=True)
+
+    def test_single_class_auc_unmeasured_not_chance(self):
+        self.assertIsNone(metrics([0.9, 0.8], [1, 1])["auc"])
+        with self.assertRaises(ValueError):
+            auc([0.9, 0.8], [1, 1])
+        self.assertEqual(metrics([0.9, 0.1], [1, 0])["auc"], 1.0)
+
+    def test_split_refuses_degenerate(self):
+        dup = [Example(id="a", x=[0.0], y=1.0, ts=1),
+               Example(id="a", x=[9.0], y=0.0, ts=2),
+               Example(id="b", x=[0.0], y=0.0, ts=3)]
+        with self.assertRaises(ValueError):
+            frozen_split(dup)
+        with self.assertRaises(ValueError):
+            frozen_split(dup[:1])
+        with self.assertRaises(ValueError):
+            frozen_split([Example(id=str(i), x=[0.0], y=float("nan"),
+                                  ts=i) for i in range(4)])
+        train, holdout, split = frozen_split(
+            [Example(id=str(i), x=[float(i)], y=float(i % 2), ts=i)
+             for i in range(2)])
+        self.assertEqual((len(train), len(holdout)), (1, 1))
+
+    def test_vault_verifies_freeze_and_counters(self):
+        def fresh():
+            return frozen_split(
+                [Example(id=str(i), x=[float(i)], y=float(i % 2), ts=i)
+                 for i in range(8)], seed=1)
+        _, holdout, split = fresh()
+        holdout[0].y = 1.0 - holdout[0].y
+        with self.assertRaises(ValueError):
+            HoldoutVault(holdout, split)
+        _, holdout, split = fresh()
+        vault = HoldoutVault(holdout, split)
+        vault.evaluate(lambda e: 0.5)
+        with self.assertRaises(ValueError):
+            vault.evaluate(lambda e: 0.5, force="no")
+        with self.assertRaises(AttributeError):
+            vault.evaluations = 0
+        holdout[0].x = [999.0]
+        with self.assertRaises(ValueError):
+            vault.evaluate(lambda e: 0.5, force=True)
+
+    def test_predict_and_train_refuse_unmeasured(self):
+        mlp = MLP(3, hidden_dim=4, seed=0)
+        with self.assertRaises(ValueError):
+            mlp.predict([float("nan"), 0, 0])
+        with self.assertRaises(ValueError):
+            mlp.predict([0.0])
+        with self.assertRaises(ValueError):
+            MLP(0)
+        with self.assertRaises(ValueError):
+            train_model(MLP(2), [], epochs=2)
+        graph = BeliefGraph()
+        graph.add_node("a", [0.1, 0.2])
+        with self.assertRaises(ValueError):
+            BeliefGNN(2).train_epoch(graph, {"zzz": 1.0})
+        with self.assertRaises(ValueError):
+            NeuralVessel(dim=8).add_thought(
+                "t", "hi", asserted_confidence=float("nan"))
 
 
 if __name__ == "__main__":

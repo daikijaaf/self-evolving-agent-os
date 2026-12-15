@@ -100,12 +100,46 @@ def _clamp(v, lo=0.0, hi=1.0):
     return max(lo, min(hi, float(v)))
 
 
+def _finite(v, name):
+    """Measured number or raise: bool/str/NaN/inf are not measurements.
+    (NaN through min/max clamps reads as the bound: a NaN prediction
+    scored perfect and a NaN asserted confidence predicted ~1.0.)"""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) \
+            or not math.isfinite(v):
+        raise ValueError("%s must be a finite number, got %r" % (name, v))
+    return float(v)
+
+
+def _unit(v, name):
+    v = _finite(v, name)
+    if not 0.0 <= v <= 1.0:
+        raise ValueError("%s must be in [0, 1], got %r" % (name, v))
+    return v
+
+
+def _positive_int(v, name):
+    if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+        raise ValueError("%s must be a positive int, got %r" % (name, v))
+    return v
+
+
+def _vector(x, dim, name="x"):
+    if isinstance(x, (str, bytes)) or not hasattr(x, "__iter__"):
+        raise ValueError("%s must be a sequence of %d numbers" % (name, dim))
+    x = list(x)
+    if len(x) != dim:
+        raise ValueError("%s must have length %d, got %d"
+                         % (name, dim, len(x)))
+    return [_finite(v, name) for v in x]
+
+
 def _sigmoid(x):
+    x = _finite(x, "logit")
     return 1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, x))))
 
 
 def _tanh(x):
-    return math.tanh(max(-15.0, min(15.0, x)))
+    return math.tanh(max(-15.0, min(15.0, _finite(x, "pre-activation"))))
 
 
 def _dot(a, b):
@@ -151,8 +185,11 @@ class HashingEmbedder:
     """
 
     def __init__(self, dim=32, bigrams=True):
+        dim = _positive_int(dim, "dim")
         if dim < 2:
             raise ValueError("dim must be >= 2")
+        if not isinstance(bigrams, bool):
+            raise ValueError("bigrams must be an exact bool")
         self.dim = dim
         self.bigrams = bigrams
 
@@ -243,6 +280,11 @@ class MLP:
     """input -> hidden tanh -> sigmoid. Manual backprop, momentum, L2."""
 
     def __init__(self, input_dim, hidden_dim=16, seed=0, l2=1e-4):
+        input_dim = _positive_int(input_dim, "input_dim")
+        hidden_dim = _positive_int(hidden_dim, "hidden_dim")
+        l2 = _finite(l2, "l2")
+        if l2 < 0:
+            raise ValueError("l2 must be >= 0")
         rng = random.Random(seed)
         s1 = math.sqrt(2.0 / (input_dim + hidden_dim))
         s2 = math.sqrt(2.0 / (hidden_dim + 1))
@@ -260,6 +302,7 @@ class MLP:
                 + self.hidden_dim + 1)
 
     def _forward(self, x):
+        x = _vector(x, self.input_dim)
         h = [_tanh(v + b) for v, b in zip(_matvec(self.W1, x), self.b1)]
         return h, _sigmoid(_dot(self.W2, h) + self.b2)
 
@@ -268,6 +311,8 @@ class MLP:
 
     def gradients(self, x, y):
         """d(BCE + L2)/d params for one example, as nested lists."""
+        x = _vector(x, self.input_dim)
+        y = _unit(y, "y")
         h, p = self._forward(x)
         dz = p - y
         gW2 = [dz * hj + self.l2 * w for hj, w in zip(h, self.W2)]
@@ -277,6 +322,10 @@ class MLP:
         return {"W1": gW1, "b1": dh, "W2": gW2, "b2": dz}
 
     def step(self, x, y, lr=0.05, momentum=0.9):
+        lr = _finite(lr, "lr")
+        momentum = _finite(momentum, "momentum")
+        if lr <= 0 or not 0.0 <= momentum < 1.0:
+            raise ValueError("lr must be > 0 and momentum in [0, 1)")
         g = self.gradients(x, y)
         if self._vel is None:
             self._vel = {"W1": [[0.0] * self.input_dim
@@ -315,6 +364,10 @@ class LogisticRegression:
     """The baseline every net here must beat on frozen holdout."""
 
     def __init__(self, input_dim, seed=0, l2=1e-4):
+        input_dim = _positive_int(input_dim, "input_dim")
+        l2 = _finite(l2, "l2")
+        if l2 < 0:
+            raise ValueError("l2 must be >= 0")
         rng = random.Random(seed)
         self.input_dim, self.l2 = input_dim, l2
         self.w = [rng.gauss(0, 0.01) for _ in range(input_dim)]
@@ -327,9 +380,15 @@ class LogisticRegression:
         return self.input_dim + 1
 
     def predict(self, x):
-        return _sigmoid(_dot(self.w, x) + self.b)
+        return _sigmoid(_dot(self.w, _vector(x, self.input_dim)) + self.b)
 
     def step(self, x, y, lr=0.05, momentum=0.9):
+        x = _vector(x, self.input_dim)
+        y = _unit(y, "y")
+        lr = _finite(lr, "lr")
+        momentum = _finite(momentum, "momentum")
+        if lr <= 0 or not 0.0 <= momentum < 1.0:
+            raise ValueError("lr must be > 0 and momentum in [0, 1)")
         dz = self.predict(x) - y
         for j in range(self.input_dim):
             self._vw[j] = (momentum * self._vw[j]
@@ -341,7 +400,8 @@ class LogisticRegression:
 
 
 def p_loss(p, y):
-    p = _clamp(p, 1e-9, 1 - 1e-9)
+    p = _clamp(_unit(p, "p"), 1e-9, 1 - 1e-9)
+    y = _unit(y, "y")
     return -(y * math.log(p) + (1 - y) * math.log(1 - p))
 
 
@@ -360,7 +420,10 @@ class BeliefGraph:
         if kind not in ("support", "refute"):
             raise ValueError("kind must be support or refute")
         sign = 1.0 if kind == "support" else -1.0
-        self.edges.append((src, dst, sign, float(weight)))
+        weight = _finite(weight, "weight")
+        if weight < 0:
+            raise ValueError("weight must be >= 0")
+        self.edges.append((src, dst, sign, weight))
 
     def neighbours(self):
         """dst -> [(src, signed_weight)], both directions (belief
@@ -388,6 +451,11 @@ class BeliefGNN:
     """
 
     def __init__(self, input_dim, hidden_dim=12, seed=0, l2=1e-4):
+        input_dim = _positive_int(input_dim, "input_dim")
+        hidden_dim = _positive_int(hidden_dim, "hidden_dim")
+        l2 = _finite(l2, "l2")
+        if l2 < 0:
+            raise ValueError("l2 must be >= 0")
         rng = random.Random(seed)
         s = math.sqrt(2.0 / (input_dim + hidden_dim))
         self.input_dim, self.hidden_dim, self.l2 = input_dim, hidden_dim, l2
@@ -405,6 +473,8 @@ class BeliefGNN:
         return 2 * self.hidden_dim * self.input_dim + 2 * self.hidden_dim + 1
 
     def aggregate(self, graph):
+        for ident, feats in graph.features.items():
+            _vector(feats, self.input_dim, "features[%r]" % (ident,))
         adj = graph.neighbours()
         agg = {}
         for ident, nbrs in adj.items():
@@ -449,11 +519,19 @@ class BeliefGNN:
     def train_epoch(self, graph, labels, lr=0.05):
         """One full-batch gradient step over labeled nodes only.
         Returns mean BCE on those nodes (before the step)."""
+        lr = _finite(lr, "lr")
+        if lr <= 0:
+            raise ValueError("lr must be > 0")
+        if not labels:
+            raise ValueError("labels must be non-empty")
+        unknown = [i for i in labels if i not in graph.features]
+        if unknown:
+            raise ValueError("labels for unknown nodes: %r" % (unknown,))
+        for ident, y in labels.items():
+            _unit(y, "labels[%r]" % (ident,))
         agg, h, p = self._forward(graph)
         adj = graph.neighbours()
-        ids = [i for i in labels if i in graph.features]
-        if not ids:
-            return 0.0
+        ids = list(labels)
         n = float(len(ids))
         gWs = [[self.l2 * w for w in row] for row in self.Ws]
         gWm = [[self.l2 * w for w in row] for row in self.Wm]
@@ -505,31 +583,78 @@ class FrozenSplit:
     fingerprint: str         # hash of holdout ids + labels, set pre-training
 
     def check(self, examples):
-        by_id = {e.id: e for e in examples}
-        assert not set(self.train_ids) & set(self.holdout_ids), "leak"
+        # ValueError, not assert: asserts vanish under python -O, which
+        # would silently unfreeze the holdout.
+        if len(set(self.train_ids)) != len(self.train_ids) \
+                or len(set(self.holdout_ids)) != len(self.holdout_ids):
+            raise ValueError("split ids must be unique")
+        if not self.train_ids or not self.holdout_ids:
+            raise ValueError("split needs non-empty train and holdout")
+        if set(self.train_ids) & set(self.holdout_ids):
+            raise ValueError("leak: id in both train and holdout")
+        by_id = {}
+        for e in examples:
+            if e.id in by_id:
+                raise ValueError("duplicate example id %r" % (e.id,))
+            by_id[e.id] = e
+        missing = [i for i in self.holdout_ids if i not in by_id]
+        if missing:
+            raise ValueError("holdout ids missing: %r" % (missing,))
         fp = _fingerprint([by_id[i] for i in self.holdout_ids])
-        assert fp == self.fingerprint, "holdout changed after freezing"
+        if fp != self.fingerprint:
+            raise ValueError("holdout changed after freezing")
         return True
 
 
 def _fingerprint(examples):
+    # Covers x and asserted too: swapping features under a frozen
+    # label is the same tamper as swapping the label.
     h = hashlib.blake2b(digest_size=16)
     for e in sorted(examples, key=lambda e: e.id):
-        h.update(("%s|%s|%s;" % (e.id, e.y, e.ts)).encode())
+        h.update(("%s|%r|%r|%r|%r;" % (e.id, e.y, e.ts, e.asserted,
+                                       list(e.x))).encode())
     return h.hexdigest()
+
+
+def _validate_example(e, dim=None):
+    if not isinstance(e.id, str) or not e.id.strip():
+        raise ValueError("example id must be a non-blank string")
+    _unit(e.y, "y")
+    _unit(e.asserted, "asserted")
+    _finite(e.ts, "ts")
+    if isinstance(e.x, (str, bytes)) or not hasattr(e.x, "__iter__"):
+        raise ValueError("example x must be a sequence of numbers")
+    x = [_finite(v, "x") for v in e.x]
+    if not x:
+        raise ValueError("example x must be non-empty")
+    if dim is not None and len(x) != dim:
+        raise ValueError("example x dim %d != %d" % (len(x), dim))
+    return len(x)
 
 
 def frozen_split(examples, holdout_frac=0.25, by_time=False, seed=0):
     """Freeze a holdout before any training. by_time=True takes the
     latest examples (backtest discipline: never train on the future);
     otherwise a seeded shuffle. Returns (train, holdout, FrozenSplit)."""
+    holdout_frac = _finite(holdout_frac, "holdout_frac")
     if not 0 < holdout_frac < 1:
         raise ValueError("holdout_frac in (0,1)")
+    examples = list(examples)
+    if len(examples) < 2:
+        raise ValueError("need at least 2 examples to freeze a holdout")
+    dim = _validate_example(examples[0])
+    seen = set()
+    for e in examples:
+        _validate_example(e, dim)
+        if e.id in seen:
+            raise ValueError("duplicate example id %r" % (e.id,))
+        seen.add(e.id)
     ordered = sorted(examples, key=lambda e: (e.ts, e.id)) if by_time \
         else sorted(examples, key=lambda e: e.id)
     if not by_time:
         random.Random(seed).shuffle(ordered)
-    cut = max(1, int(round(len(ordered) * (1 - holdout_frac))))
+    cut = min(len(ordered) - 1,
+              max(1, int(round(len(ordered) * (1 - holdout_frac)))))
     train, holdout = ordered[:cut], ordered[cut:]
     split = FrozenSplit(tuple(e.id for e in train),
                         tuple(e.id for e in holdout),
@@ -544,18 +669,39 @@ class HoldoutVault:
     explicitly owns the contamination with force=True (recorded)."""
 
     def __init__(self, holdout, split):
-        self._holdout = holdout
+        self._holdout = list(holdout)
         self._split = split
-        self.evaluations = 0
-        self.contaminated = False
+        self._evaluations = 0
+        self._contaminated = False
+        self._verify()
+
+    @property
+    def evaluations(self):
+        return self._evaluations
+
+    @property
+    def contaminated(self):
+        return self._contaminated
+
+    def _verify(self):
+        # The vault, not the caller, checks the freeze: a tampered
+        # label/feature or a swapped row refuses here, and the public
+        # counters cannot be reset to buy a clean second peek.
+        if sorted(e.id for e in self._holdout) \
+                != sorted(self._split.holdout_ids):
+            raise ValueError("holdout rows do not match the frozen split")
+        self._split.check(self._holdout)
 
     def evaluate(self, predict, force=False):
-        if self.evaluations and not force:
+        if not isinstance(force, bool):
+            raise ValueError("force must be an exact bool")
+        self._verify()
+        if self._evaluations and not force:
             raise RuntimeError("holdout already evaluated; force=True "
                                "records contamination")
-        if self.evaluations:
-            self.contaminated = True
-        self.evaluations += 1
+        if self._evaluations:
+            self._contaminated = True
+        self._evaluations += 1
         return metrics([predict(e) for e in self._holdout],
                        [e.y for e in self._holdout])
 
@@ -614,6 +760,7 @@ def _thought_features(rng, embedder):
 
 def generate_synthetic(n=1200, seed=7, dim=16):
     """Labeled synthetic thoughts: numeric features + hashing embedding."""
+    n = _positive_int(n, "n")
     rng = random.Random(seed)
     embedder = HashingEmbedder(dim=dim)
     out = []
@@ -635,6 +782,7 @@ def generate_backtest_rows(n=1200, seed=11, dim=16):
     split would flatter the model and a time split does not. Labels are
     still generated by us; 'backtest-style' describes the shape and the
     split discipline, not real history."""
+    n = _positive_int(n, "n")
     rng = random.Random(seed)
     embedder = HashingEmbedder(dim=dim)
     out = []
@@ -656,24 +804,46 @@ def generate_backtest_rows(n=1200, seed=11, dim=16):
 
 # ------------------------------------------------------------------ metrics
 
+def _validate_pairs(preds, ys):
+    """Score inputs or raise. Empty scored perfect (log_loss 0.0),
+    NaN/inf/out-of-range predictions clamped to perfect, y=2 gave
+    negative log-loss, and zip silently truncated mismatched inputs:
+    all of those are unmeasured, not scores."""
+    if isinstance(preds, (str, bytes)) or isinstance(ys, (str, bytes)):
+        raise ValueError("preds/ys must be sequences of numbers")
+    preds, ys = list(preds), list(ys)
+    if len(preds) != len(ys):
+        raise ValueError("preds/ys length mismatch: %d != %d"
+                         % (len(preds), len(ys)))
+    if not preds:
+        raise ValueError("no predictions to score (unmeasured)")
+    return ([_unit(p, "pred") for p in preds],
+            [_unit(y, "y") for y in ys])
+
+
 def log_loss(preds, ys):
-    return sum(p_loss(p, y) for p, y in zip(preds, ys)) / max(1, len(ys))
+    preds, ys = _validate_pairs(preds, ys)
+    return sum(p_loss(p, y) for p, y in zip(preds, ys)) / len(ys)
 
 
 def brier(preds, ys):
-    return sum((p - y) ** 2 for p, y in zip(preds, ys)) / max(1, len(ys))
+    preds, ys = _validate_pairs(preds, ys)
+    return sum((p - y) ** 2 for p, y in zip(preds, ys)) / len(ys)
 
 
 def accuracy(preds, ys):
+    preds, ys = _validate_pairs(preds, ys)
     return sum(1 for p, y in zip(preds, ys)
-               if (p >= 0.5) == (y >= 0.5)) / max(1, len(ys))
+               if (p >= 0.5) == (y >= 0.5)) / len(ys)
 
 
 def auc(preds, ys):
+    preds, ys = _validate_pairs(preds, ys)
     pos = [p for p, y in zip(preds, ys) if y >= 0.5]
     neg = [p for p, y in zip(preds, ys) if y < 0.5]
     if not pos or not neg:
-        return 0.5
+        # Undefined on a single class, not measured chance (0.5).
+        raise ValueError("auc undefined: single-class outcomes")
     wins = sum(1.0 if a > b else 0.5 if a == b else 0.0
                for a in pos for b in neg)
     return wins / (len(pos) * len(neg))
@@ -681,6 +851,8 @@ def auc(preds, ys):
 
 def ece(preds, ys, bins=10):
     """Expected calibration error: |mean pred - mean outcome| per bin."""
+    bins = _positive_int(bins, "bins")
+    preds, ys = _validate_pairs(preds, ys)
     total = 0.0
     for b in range(bins):
         lo, hi = b / bins, (b + 1) / bins
@@ -694,9 +866,14 @@ def ece(preds, ys, bins=10):
 
 
 def metrics(preds, ys):
+    preds, ys = _validate_pairs(preds, ys)
     preds = [_clamp(p, 1e-9, 1 - 1e-9) for p in preds]
+    try:
+        auc_value = auc(preds, ys)
+    except ValueError:
+        auc_value = None  # single class: unmeasured, not 0.5
     return {"n": len(ys), "log_loss": log_loss(preds, ys),
-            "brier": brier(preds, ys), "auc": auc(preds, ys),
+            "brier": brier(preds, ys), "auc": auc_value,
             "accuracy": accuracy(preds, ys), "ece": ece(preds, ys)}
 
 
@@ -705,6 +882,16 @@ def metrics(preds, ys):
 def train_model(model, train, epochs=40, lr=0.01, seed=0):
     """SGD epochs with per-epoch shuffle; returns train log-loss history.
     Works for MLP and LogisticRegression (same step interface)."""
+    epochs = _positive_int(epochs, "epochs")
+    lr = _finite(lr, "lr")
+    if lr <= 0:
+        raise ValueError("lr must be > 0")
+    train = list(train)
+    if not train:
+        raise ValueError("train must be non-empty (empty scored 0.0)")
+    dim = getattr(model, "input_dim", None)
+    for e in train:
+        _validate_example(e, dim)
     rng = random.Random(seed)
     history = []
     order = list(train)
@@ -886,6 +1073,8 @@ class NeuralVessel:
 
     def add_thought(self, ident, text, source="auto",
                     asserted_confidence=0.5, kind="thought", **features):
+        asserted_confidence = _unit(asserted_confidence,
+                                    "asserted_confidence")
         obj = {"id": ident, "text": text, "source": source, "kind": kind,
                "asserted_confidence": asserted_confidence}
         obj.update(features)
@@ -922,12 +1111,21 @@ class NeuralVessel:
 
     def _numeric(self, obj):
         trust = _SOURCES.get(obj.get("source", "unknown"), 0.45)
-        return [trust, float(obj.get("asserted_confidence", 0.5)),
-                math.log1p(float(obj.get("corroborations", 0))),
-                math.log1p(float(obj.get("refutations", 0))),
-                math.log1p(float(obj.get("age_days", 0))) / 8.0,
-                float(obj.get("corrections", 0)),
-                float(obj.get("independence", 0.5)),
+
+        def count(name):
+            v = _finite(obj.get(name, 0), name)
+            if v < 0:
+                raise ValueError("%s must be >= 0" % name)
+            return v
+
+        return [trust,
+                _unit(obj.get("asserted_confidence", 0.5),
+                      "asserted_confidence"),
+                math.log1p(count("corroborations")),
+                math.log1p(count("refutations")),
+                math.log1p(count("age_days")) / 8.0,
+                count("corrections"),
+                _unit(obj.get("independence", 0.5), "independence"),
                 math.log1p(len(str(obj.get("text", "")).split())) / 3.0]
 
     def predict(self, ident):
@@ -945,8 +1143,8 @@ class NeuralVessel:
                         "basis": "trained-mlp"}
         trust = _SOURCES.get(obj.get("source", "unknown"), 0.45)
         p = _sigmoid(1.5 * (trust - 0.5)
-                     + 1.0 * (float(obj.get("asserted_confidence", 0.5))
-                              - 0.5))
+                     + 1.0 * (_unit(obj.get("asserted_confidence", 0.5),
+                                    "asserted_confidence") - 0.5))
         return {"probability": p, "basis": "untrained-prior-blend"}
 
     def train_on_synthetic(self, **kwargs):

@@ -1032,3 +1032,16 @@ canonical on-curve decoding with small-order A/R rejected
 non-negative values with exact-bool outcome. Gate hardening =
 detached accumulation (docs/87/88), not phase progress; proof 31
 held; Update, not Evolution.
+
+## Neural score/holdout integrity (v1.161, docs/159)
+Score and holdout surfaces in neural.py fail closed: empty metrics
+scored log_loss 0.0, NaN/inf/p=2 predictions clamped to perfect,
+y=2 gave negative log-loss, single-class AUC read measured 0.5
+(now None in metrics, raise in auc), frozen_split accepted n=1
+empty holdout and y=NaN, the fingerprint ignored x, and
+HoldoutVault never checked the freeze (tampered labels scored ~0,
+force="no" peeked, counters resettable). One finite/unit guard
+family, fingerprint covers x/asserted, vault verifies every
+evaluate with read-only counters, predict/train refuse unmeasured
+inputs. Gate hardening = detached accumulation (docs/87/88), not
+phase progress; proof 31 held; Update, not Evolution.
