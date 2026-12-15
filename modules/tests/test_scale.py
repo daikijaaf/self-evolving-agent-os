@@ -435,5 +435,89 @@ class ScaleIntegrityTest(unittest.TestCase):
         self.assertGreaterEqual(plan["monthly_total_usd"], 0)
 
 
+class RegistryLifecycleSchedulerIntegrityTest(unittest.TestCase):
+    """docs/155: the three classes docs/154 left unprobed."""
+
+    def test_registry_refuses_degenerate_signals(self):
+        nan = float("nan")
+        reg = NodeRegistry()
+        for kw in ({"capacity": nan}, {"capacity": True},
+                   {"capacity": 0}, {"roles": "ledger"},
+                   {"roles": [""]}, {"now": nan}):
+            with self.assertRaises(ValueError):
+                reg.register("a", **kw)
+        with self.assertRaises(ValueError):
+            reg.register("  ", now=0)
+        reg.register("a", roles=["ledger"], now=100)
+        # Future heartbeat: suspect, never alive for quorum.
+        self.assertEqual(reg.status("a", now=0), "suspect")
+        with self.assertRaises(ValueError):
+            reg.status("a", now=nan)
+        with self.assertRaises(ValueError):
+            reg.heartbeat("a", now=101, load=True)
+        with self.assertRaises(ValueError):
+            reg.partition_view("a", now=100)
+        self.assertFalse(
+            reg.write_decision({"a"}, now=0)["allowed"])
+
+    def test_lifecycle_refuses_delete_and_tier_claims(self):
+        nan = float("nan")
+        pol = LifecyclePolicy()
+        for args in ((nan,), (-100,), (400, -1), (400, 0, "no")):
+            with self.assertRaises(ValueError):
+                pol.tier_for(*args)
+        for kw in ({"rates": {"hot": -1, "warm": 0, "cold": 0}},
+                   {"rates": {"hot": 1, "warm": 1}},
+                   {"hot_accesses_30d": -5},
+                   {"hot_accesses_30d": 1, "warm_accesses_30d": 2}):
+            with self.assertRaises(ValueError):
+                LifecyclePolicy(**kw)
+        base = {"name": "x", "size_gb": 1, "age_days": 400}
+        for obj in ({**base, "retention_days": -1},
+                    {**base, "retention_days": 30,
+                     "legal_hold": "no"},
+                    {**base, "size_gb": -5},
+                    {**base, "age_days": nan},
+                    {**base, "current_tier": "lukewarm"}):
+            with self.assertRaises(ValueError):
+                pol.plan([obj])
+        self.assertEqual(
+            pol.plan([{**base, "retention_days": 365,
+                       "legal_hold": True}])["delete_eligible"], [])
+
+    def test_scheduler_refuses_starving_shapes(self):
+        nan = float("nan")
+        for kw in ({"max_queue": 0}, {"max_queue": -1},
+                   {"aging_per_minute": -1},
+                   {"aging_per_minute": nan},
+                   {"max_running_per_owner": 0}):
+            with self.assertRaises(ValueError):
+                ComputeScheduler(**kw)
+        s = ComputeScheduler()
+        for w in (Worker("w", cpu=nan), Worker("w", cpu=-4),
+                  Worker("w", cpu=4, gpu=True), Worker("", cpu=4)):
+            with self.assertRaises(ValueError):
+                s.add_worker(w)
+        s.add_worker(Worker("w", cpu=4))
+        with self.assertRaises(ValueError):
+            s.add_worker(Worker("w", cpu=8))
+        for job in (Job("j", "o", cpu=nan), Job("j", "o", gpu=0.5),
+                    Job("", "o"), Job("j", ""),
+                    Job("j", "o", priority=True),
+                    Job("j", "o", duration_s=-5),
+                    Job("j", "o", deadline=nan)):
+            with self.assertRaises(ValueError):
+                s.submit(job)
+        job = Job("j", "o")
+        self.assertTrue(s.submit(job)["accepted"])
+        job.cpu = nan  # mutated after submit: refuse, not starve
+        with self.assertRaises(ValueError):
+            s.schedule(now=0)
+        job.cpu = 1.0
+        with self.assertRaises(ValueError):
+            s.schedule(now=nan)
+        self.assertEqual(len(s.schedule(now=0)["assignments"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

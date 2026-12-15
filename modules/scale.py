@@ -51,6 +51,22 @@ def _count(value, name, minimum=0):
     return value
 
 
+def _name(value, name):
+    # Blank or format-char-only ids are not identities: they collide
+    # silently in registries and queues.
+    if not isinstance(value, str) or not "".join(
+            ch for ch in value
+            if unicodedata.category(ch) != "Cf").strip():
+        raise ValueError(f"{name} must be a non-blank string")
+    return value
+
+
+def _exact_bool(value, name):
+    if not isinstance(value, bool):
+        raise ValueError(f"{name} must be True or False")
+    return value
+
+
 # --------------------------------------------------------------------------
 # 1. Distributed multi-node federation: registry, heartbeat, partitions
 # --------------------------------------------------------------------------
@@ -85,6 +101,8 @@ class NodeRegistry:
     """
 
     def __init__(self, suspect_after: float = 10.0, dead_after: float = 30.0):
+        suspect_after = _finite(suspect_after, "suspect_after")
+        dead_after = _finite(dead_after, "dead_after")
         if not 0 < suspect_after < dead_after:
             raise ValueError("need 0 < suspect_after < dead_after")
         self.suspect_after = suspect_after
@@ -92,12 +110,20 @@ class NodeRegistry:
         self._nodes: dict[str, Node] = {}
 
     def register(self, node_id, region="", capacity=1.0, roles=(), now=0.0):
-        if not node_id:
-            raise ValueError("node_id required")
+        _name(node_id, "node_id")
+        if not isinstance(region, str):
+            raise ValueError("region must be a string")
+        capacity = _finite(capacity, "capacity")
         if capacity <= 0:
             raise ValueError("capacity must be positive")
-        node = Node(node_id, region, float(capacity), tuple(roles),
-                    float(now), float(now))
+        if isinstance(roles, str) or not hasattr(roles, "__iter__"):
+            raise ValueError("roles must be a collection of role names")
+        roles = tuple(_name(r, "role") for r in roles)
+        now = _finite(now, "now")
+        existing = self._nodes.get(node_id)
+        if existing is not None and now < existing.last_heartbeat:
+            raise ValueError("re-register clock went backwards")
+        node = Node(node_id, region, capacity, roles, now, now)
         self._nodes[node_id] = node
         return node
 
@@ -111,20 +137,29 @@ class NodeRegistry:
         node = self._nodes.get(node_id)
         if node is None:
             raise KeyError(f"unregistered node {node_id!r}; register first")
-        if now < node.last_heartbeat:
-            raise ValueError("heartbeat clock went backwards")
-        node.last_heartbeat = float(now)
+        now = _finite(now, "now")
         if load is not None:
+            load = _finite(load, "load")
             if not 0.0 <= load <= 1.0:
                 raise ValueError("load must be in [0, 1]")
-            node.load = float(load)
+        if now < node.last_heartbeat:
+            raise ValueError("heartbeat clock went backwards")
+        node.last_heartbeat = now
+        if load is not None:
+            node.load = load
         return node
 
     def status(self, node_id, now):
+        now = _finite(now, "now")
         node = self._nodes.get(node_id)
         if node is None:
             return "unknown"
         age = now - node.last_heartbeat
+        if age < 0:
+            # Heartbeat stamped in the future (clock skew or a
+            # backtest reading before the evidence): not alive for
+            # quorum purposes, not proven dead either.
+            return "suspect"
         if age <= self.suspect_after:
             return "alive"
         if age <= self.dead_after:
@@ -132,6 +167,8 @@ class NodeRegistry:
         return "dead"
 
     def alive_nodes(self, now, role=None):
+        if role is not None:
+            _name(role, "role")
         return [n for n in self._nodes.values()
                 if self.status(n.node_id, now) == "alive"
                 and (role is None or role in n.roles)]
@@ -146,6 +183,13 @@ class NodeRegistry:
 
     def partition_view(self, reachable_ids, now):
         """What one side of a partition can legitimately conclude."""
+        _finite(now, "now")
+        if isinstance(reachable_ids, str) \
+                or not hasattr(reachable_ids, "__iter__"):
+            raise ValueError(
+                "reachable_ids must be a collection of node ids")
+        reachable_ids = [_name(i, "reachable_id")
+                         for i in reachable_ids]
         reachable = {i for i in reachable_ids if i in self._nodes}
         alive_reachable = {i for i in reachable
                            if self.status(i, now) == "alive"}
@@ -564,15 +608,35 @@ class LifecyclePolicy:
 
     def __init__(self, hot_days=30, warm_days=180, rates=None,
                  hot_accesses_30d=20, warm_accesses_30d=2):
+        hot_days = _finite(hot_days, "hot_days")
+        warm_days = _finite(warm_days, "warm_days")
         if not 0 < hot_days < warm_days:
             raise ValueError("need 0 < hot_days < warm_days")
         self.hot_days = hot_days
         self.warm_days = warm_days
-        self.rates = dict(rates or DEFAULT_TIER_RATES)
-        self.hot_accesses_30d = hot_accesses_30d
-        self.warm_accesses_30d = warm_accesses_30d
+        rates = dict(DEFAULT_TIER_RATES if rates is None else rates)
+        if set(rates) != {"hot", "warm", "cold"}:
+            raise ValueError("rates must have exactly hot/warm/cold")
+        self.rates = {}
+        for tier, rate in rates.items():
+            rate = _finite(rate, f"rates[{tier!r}]")
+            if rate < 0:
+                raise ValueError("tier rates must be non-negative")
+            self.rates[tier] = rate
+        self.hot_accesses_30d = _count(hot_accesses_30d,
+                                       "hot_accesses_30d")
+        self.warm_accesses_30d = _count(warm_accesses_30d,
+                                        "warm_accesses_30d")
+        if self.hot_accesses_30d < self.warm_accesses_30d:
+            raise ValueError(
+                "hot_accesses_30d must be >= warm_accesses_30d")
 
     def tier_for(self, age_days, accesses_30d=0, pinned=False):
+        age_days = _finite(age_days, "age_days")
+        if age_days < 0:
+            raise ValueError("age_days must be non-negative")
+        accesses_30d = _count(accesses_30d, "accesses_30d")
+        _exact_bool(pinned, "pinned")
         if pinned or age_days <= self.hot_days \
                 or accesses_30d >= self.hot_accesses_30d:
             return "hot"
@@ -582,6 +646,11 @@ class LifecyclePolicy:
         return "cold"
 
     def monthly_cost(self, size_gb, tier):
+        size_gb = _finite(size_gb, "size_gb")
+        if size_gb < 0:
+            raise ValueError("size_gb must be non-negative")
+        if tier not in self.rates:
+            raise ValueError(f"unknown tier {tier!r}")
         return size_gb * self.rates[tier]
 
     def plan(self, objects):
@@ -590,10 +659,29 @@ class LifecyclePolicy:
         transitions, delete_eligible = [], []
         cost_now = cost_planned = 0.0
         tier_gb = {"hot": 0.0, "warm": 0.0, "cold": 0.0}
+        if isinstance(objects, (str, dict)) \
+                or not hasattr(objects, "__iter__"):
+            raise ValueError("objects must be a collection of dicts")
         for obj in objects:
-            size = float(obj["size_gb"])
+            if not isinstance(obj, dict):
+                raise ValueError("each object must be a dict")
+            _name(obj.get("name"), "name")
+            size = _finite(obj.get("size_gb"), "size_gb")
+            if size < 0:
+                raise ValueError("size_gb must be non-negative")
+            age = _finite(obj.get("age_days"), "age_days")
             current = obj.get("current_tier", "hot")
-            target = self.tier_for(obj["age_days"],
+            if current not in self.rates:
+                raise ValueError(f"unknown current_tier {current!r}")
+            legal_hold = _exact_bool(obj.get("legal_hold", False),
+                                     "legal_hold")
+            retention = obj.get("retention_days")
+            if retention is not None:
+                retention = _finite(retention, "retention_days")
+                if retention < 0:
+                    raise ValueError(
+                        "retention_days must be non-negative")
+            target = self.tier_for(age,
                                    obj.get("accesses_30d", 0),
                                    obj.get("pinned", False))
             cost_now += self.monthly_cost(size, current)
@@ -603,9 +691,8 @@ class LifecyclePolicy:
                 transitions.append({"name": obj["name"], "from": current,
                                     "to": target, "size_gb": size,
                                     "retrieval": TIER_RETRIEVAL[target]})
-            retention = obj.get("retention_days")
-            if retention is not None and obj["age_days"] > retention \
-                    and not obj.get("legal_hold", False):
+            if retention is not None and age > retention \
+                    and not legal_hold:
                 delete_eligible.append(obj["name"])
         return {"transitions": transitions,
                 "delete_eligible": delete_eligible,
@@ -652,21 +739,61 @@ class ComputeScheduler:
 
     def __init__(self, max_queue=1000, aging_per_minute=1.0,
                  max_running_per_owner=None):
-        self.max_queue = max_queue
-        self.aging_per_minute = aging_per_minute
-        self.max_running_per_owner = max_running_per_owner
+        self.max_queue = _count(max_queue, "max_queue", minimum=1)
+        self.aging_per_minute = _finite(aging_per_minute,
+                                        "aging_per_minute")
+        if self.aging_per_minute < 0:
+            raise ValueError(
+                "aging_per_minute must be non-negative; negative "
+                "aging starves the jobs it exists to protect")
+        self.max_running_per_owner = (
+            None if max_running_per_owner is None else
+            _count(max_running_per_owner, "max_running_per_owner",
+                   minimum=1))
         self._queue: list[Job] = []
         self._running: dict[str, tuple[Job, str]] = {}  # job -> (job, worker)
         self._workers: dict[str, Worker] = {}
 
+    @staticmethod
+    def _validate_worker(worker):
+        if not isinstance(worker, Worker):
+            raise ValueError("worker must be a Worker")
+        _name(worker.worker_id, "worker_id")
+        cpu = _finite(worker.cpu, "worker cpu")
+        if cpu <= 0:
+            raise ValueError("worker cpu must be positive")
+        _count(worker.gpu, "worker gpu")
+
+    @staticmethod
+    def _validate_job(job):
+        if not isinstance(job, Job):
+            raise ValueError("job must be a Job")
+        _name(job.job_id, "job_id")
+        _name(job.owner, "owner")
+        cpu = _finite(job.cpu, "job cpu")
+        if cpu <= 0:
+            raise ValueError("job cpu must be positive")
+        _count(job.gpu, "job gpu")
+        priority = _finite(job.priority, "priority")
+        if not 0 <= priority <= 100:
+            raise ValueError("priority must be in [0, 100]")
+        duration = _finite(job.duration_s, "duration_s")
+        if duration < 0:
+            raise ValueError("duration_s must be non-negative")
+        _finite(job.enqueued_at, "enqueued_at")
+        if job.deadline is not None:
+            _finite(job.deadline, "deadline")
+
     def add_worker(self, worker: Worker):
+        self._validate_worker(worker)
+        if worker.worker_id in self._workers:
+            raise ValueError(
+                f"duplicate worker_id {worker.worker_id!r}; "
+                "overwriting capacity under running jobs is refused")
         self._workers[worker.worker_id] = worker
 
     def submit(self, job: Job):
-        if not 0 <= job.priority <= 100:
-            raise ValueError("priority must be in [0, 100]")
-        if job.cpu <= 0 or job.gpu < 0:
-            raise ValueError("cpu must be positive, gpu non-negative")
+        self._validate_job(job)
         if any(j.job_id == job.job_id for j in self._queue) \
                 or job.job_id in self._running:
             return {"accepted": False, "reason": "duplicate job_id"}
@@ -678,6 +805,8 @@ class ComputeScheduler:
         return {"accepted": True, "queue_depth": len(self._queue)}
 
     def effective_priority(self, job: Job, now):
+        self._validate_job(job)
+        now = _finite(now, "now")
         waited_min = max(0.0, (now - job.enqueued_at) / 60.0)
         return job.priority + self.aging_per_minute * waited_min
 
@@ -689,6 +818,13 @@ class ComputeScheduler:
         return free
 
     def schedule(self, now):
+        now = _finite(now, "now")
+        # Revalidate: dataclass fields are mutable after submit, and
+        # a NaN mutated in must refuse, not silently never schedule.
+        for worker in self._workers.values():
+            self._validate_worker(worker)
+        for job in self._queue:
+            self._validate_job(job)
         free = self._free()
         running_by_owner: dict[str, int] = {}
         for job, _ in self._running.values():

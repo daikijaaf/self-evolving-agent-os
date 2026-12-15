@@ -987,3 +987,13 @@ peak_factor < 1 all raise instead of claiming capacity or a
 negative monthly total. Utilisation > 1 stays allowed (real
 overload signal). Gate hardening = detached accumulation
 (docs/87/88), not phase progress; proof 31 held; Update.
+
+## Registry/lifecycle/scheduler integrity (v1.157, docs/155)
+The three classes docs/154 left unprobed now refuse degenerate
+inputs: NaN capacity/age/cpu, string roles/reachable-ids,
+pinned/legal_hold="no", negative retention (was delete-eligible),
+negative aging (defeated anti-starvation), blank ids, duplicate
+worker overwrite. Future heartbeat reads "suspect", never alive
+for quorum. Schedule revalidates mutable Job/Worker fields.
+Gate hardening = detached accumulation (docs/87/88), not phase
+progress; proof 31 held; Update, not Evolution.
