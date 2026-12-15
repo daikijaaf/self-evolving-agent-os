@@ -63,3 +63,9 @@ train/calibration/test training of MLP vs logistic on register outcomes.
 Measured 2026-12-15: logistic beat MLP on held-out window, ECE 0.264 raw
 and calibration did not help under drift. Shadow/log-only; no gating
 until two consecutive windows beat the baseline.
+Calibration gap integrity (docs/147): Calibrator flags calibrated
+only inside score blocks covered by outcome data; gaps return the
+raw score flagged uncalibrated, never nearest-block extrapolation.
+bins must be a positive int, bool outcomes are malformed labels,
+and a failed refit clears the previous table instead of leaving
+stale calibration claiming calibrated.

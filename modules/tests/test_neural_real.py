@@ -23,6 +23,33 @@ class TestCalibrator(unittest.TestCase):
         self.assertTrue(was)
         self.assertLess(value, 0.95)
 
+    def test_gap_is_uncalibrated_not_nearest(self):
+        # docs/147: data only at 0.05/0.95 previously mapped 0.5 to
+        # the nearest block's 0.0 flagged calibrated.
+        cal = Calibrator().fit([0.05, 0.95], [0, 1])
+        self.assertEqual(cal.calibrate(0.5), (0.5, False))
+        self.assertEqual(cal.calibrate(0.05), (0.0, True))
+        self.assertEqual(cal.calibrate(0.95), (1.0, True))
+
+    def test_degenerate_bins_and_bool_outcomes(self):
+        for bins in (0, -1, True, 2.5, float("nan")):
+            with self.assertRaises(ValueError):
+                Calibrator(bins=bins)
+        with self.assertRaises(ValueError):
+            Calibrator().fit([0.9, 0.1], [True, False])
+        cal = Calibrator()
+        cal.bins = 0  # post-construction mutation
+        with self.assertRaises(ValueError):
+            cal.fit([0.5], [1])
+
+    def test_failed_refit_clears_table(self):
+        cal = Calibrator().fit([0.9] * 10, [1] * 10)
+        self.assertTrue(cal.calibrate(0.9)[1])
+        with self.assertRaises(ValueError):
+            cal.fit([1.5], [1])
+        self.assertEqual(cal.calibrate(0.9), (0.9, False))
+        self.assertEqual(cal.n, 0)
+
     def test_rejects_bad_inputs(self):
         with self.assertRaises(ValueError):
             Calibrator().fit([1.5], [1])

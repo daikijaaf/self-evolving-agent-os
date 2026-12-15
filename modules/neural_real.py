@@ -25,17 +25,29 @@ def _check_unit(v):
 
 class Calibrator:
     def __init__(self, bins=10):
+        # bins=True silently meant 1 bin; bins<=0 crashed with
+        # IndexError inside fit (docs/147).
+        if isinstance(bins, bool) or not isinstance(bins, int) or bins < 1:
+            raise ValueError("bins must be a positive int")
         self.bins = bins
         self.table = None
         self.n = 0
 
     def fit(self, scores, outcomes):
+        if isinstance(self.bins, bool) or not isinstance(self.bins, int) \
+                or self.bins < 1:
+            raise ValueError("bins must be a positive int")
+        # A failed refit must not leave the previous table claiming
+        # calibrated: clear first, assign only on success.
+        self.table, self.n = None, 0
+        scores, outcomes = list(scores), list(outcomes)
         if len(scores) != len(outcomes) or not scores:
             raise ValueError("empty or mismatched calibration data")
         buckets = [[] for _ in range(self.bins)]
         for s, o in zip(scores, outcomes):
             _check_unit(s)
-            if o not in (0, 1):
+            # True == 1: a bool outcome is a malformed label, not data.
+            if isinstance(o, bool) or o not in (0, 1):
                 raise ValueError("outcomes must be 0/1")
             buckets[min(int(s * self.bins), self.bins - 1)].append(o)
         blocks = []
@@ -60,9 +72,12 @@ class Calibrator:
         for lo, hi, rate, _ in self.table:
             if lo <= score < hi or (score == 1.0 and hi == 1.0):
                 return rate, True
-        nearest = min(self.table,
-                      key=lambda t: min(abs(score - t[0]), abs(score - t[1])))
-        return nearest[2], True
+        # No outcome data covers this score range. Nearest-block
+        # extrapolation previously returned that block's rate flagged
+        # calibrated (0.5 -> 0.0 from data only at 0.05/0.95): an
+        # invented value wearing a calibrated label. Unmeasured
+        # stays unmeasured: raw score, flag False (docs/147).
+        return score, False
 
 
 def load_register(db_path):
