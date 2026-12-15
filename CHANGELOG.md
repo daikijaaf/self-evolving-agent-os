@@ -1,3 +1,15 @@
+## 1.144.0
+- Mind-rebuild gate integrity (docs/141): whitespace claim/
+  evidence/counterargument/owner value, bool credibility and
+  NaN/negative/bool cost-risk-time were conclusion-eligible
+  at cap 0.31; string credibility crashed; mutable CORPUS /
+  LAYER_SOURCES aliases rewrote later readings; degrees()
+  re-minted stale vessel 92 / external 71 / set 64. Blank and
+  malformed now read missing (never crash), registries are
+  read-only with copy returns, degrees vessel 90 / external
+  "20-40". Degrees held soul 81 / vessel 90 / proof 31;
+  Update, not Evolution.
+
 ## 1.143.0
 - Language-tripwire integrity (docs/140): lang="JA"/fullwidth/
   zero-width spellings and target="Business" switched negation

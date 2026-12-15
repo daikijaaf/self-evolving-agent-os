@@ -890,3 +890,14 @@ clearable, "whenever" matched "never". Canon identity+text
 unknown language = safest verdict, registries read-only,
 Latin cues letter-bounded. Soul 81 / vessel 90 / proof 31
 held; Update, not Evolution.
+
+## Mind-rebuild gate integrity (v1.144, docs/141)
+The self-dialogue gate must not pass blanks: whitespace
+claim/evidence/counterargument/owner value, bool credibility
+and NaN/negative/bool cost-risk-time were
+conclusion-eligible; malformed types crashed instead of
+weakening. Blank/malformed read missing, never crash;
+registries read-only (nested), plan/reading return copies;
+degrees() must not re-mint stale scores (vessel 92 /
+external 71 replaced by held 90 / 20-40). Soul 81 / vessel 90
+/ proof 31 held; Update, not Evolution.

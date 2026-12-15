@@ -37,7 +37,38 @@ class TestMindRebuild(unittest.TestCase):
         self.assertEqual(p["proof_cap"], 0.31)
         self.assertEqual(len(p["vertical14_sources"]), 14)
         d = degrees()
-        self.assertEqual((d["soul"], d["vessel"], d["proof"]), (81, 92, 31))
+        self.assertEqual((d["soul"], d["vessel"], d["proof"]), (81, 90, 31))
         self.assertTrue(PREMISE_FATES["fallen"])
+    def test_gate_and_registry_integrity(self):
+        # docs/141: blank fields / bool / NaN were conclusion-eligible
+        bad = self_dialogue("  ", evidence=" ", premise_fate="survived",
+            counterargument=" ", credibility=True,
+            cost_risk_time={"cost": float("nan"), "risk": -1,
+                            "time_estimate": "soon"},
+            owner_value_ref=" ")
+        self.assertFalse(bad["passed"])
+        self.assertEqual(bad["claim_strength_cap"], 0.0)
+        malformed = self_dialogue("c", evidence="e",
+            premise_fate="survived", counterargument="x",
+            credibility="high", cost_risk_time="x", owner_value_ref="v")
+        self.assertEqual(malformed["missing"],
+                         ["credibility", "cost_risk_time"])
+        with self.assertRaises(ValueError):
+            layer_reading("belief_prior", 1, " ")
+        with self.assertRaises(ValueError):
+            layer_reading(["x"])
+        with self.assertRaises(ValueError):
+            layer_reading("self_model", float("nan"), "e")
+        with self.assertRaises(TypeError):
+            CORPUS["memory"]["credibility"] = 1.0
+        r = layer_reading("belief_prior", 1, "e")
+        r["sources"].append("media")
+        self.assertNotIn("media", LAYER_SOURCES["belief_prior"])
+        plan = rebuild_plan("t")
+        plan["corpus"]["memory"]["credibility"] = 0.0
+        self.assertEqual(CORPUS["memory"]["credibility"], 0.9)
+        d = degrees()
+        self.assertEqual(d["external"], "20-40")
+        self.assertNotIn("set", d)
 if __name__ == "__main__":
     unittest.main()
