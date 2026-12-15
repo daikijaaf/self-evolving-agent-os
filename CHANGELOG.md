@@ -1,3 +1,14 @@
+## 1.140.0
+- Premise-gate snapshot integrity (docs/137): an empty gate
+  passed everything; severity was read live while patterns
+  were cached, so mutating a Premise after gate construction
+  downgraded reject to flag and assert_passes let it through;
+  fullwidth/zero-width duplicate keys were accepted;
+  check(None/[]/{}) read pass. Gate now snapshots premises at
+  construction, empty/non-Premise lists raise, keys
+  canonicalize like matching, non-text check raises. Degrees
+  held soul 81 / vessel 90 / proof 31; Update, not Evolution.
+
 ## 1.139.0
 - Inventory malformed-row integrity (docs/136): non-dict ledger
   rows crashed ledger_summary, losing all accounting;

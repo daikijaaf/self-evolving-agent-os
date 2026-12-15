@@ -852,3 +852,15 @@ proposal/outcome read not_auditable/unclosed_unmeasured. A crash
 loses the whole summary and spends owner time re-deriving it.
 Inventory unit still constructed/pending; soul 81 / vessel 90 /
 proof 31 held; Update, not Evolution.
+
+## Premise-gate snapshot integrity (v1.140, docs/137)
+A gate snapshots its premises: mutating a Premise after gate
+construction downgraded reject to flag (severity read live,
+patterns cached) and assert_passes let it through; an empty
+gate passed everything; fullwidth/zero-width duplicate keys
+were accepted; check(None/[]/{}) read pass. Snapshot at
+construction with re-validation, empty/non-Premise lists
+raise, keys canonicalize NFKC+format-strip+casefold, non-text
+check raises TypeError. Paraphrase evasion remains undecided
+(tripwire, not semantics). Soul 81 / vessel 90 / proof 31
+held; Update, not Evolution.

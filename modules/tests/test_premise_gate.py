@@ -46,3 +46,33 @@ class PremiseGateIntegrityTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PremiseGateSnapshotTest(unittest.TestCase):
+    def test_empty_or_malformed_gate_raises(self):
+        for bad in [[], (), "abc", None, [{"key": "k"}], [42]]:
+            with self.assertRaises(ValueError):
+                PremiseGate(bad)
+
+    def test_mutation_after_construction_cannot_downgrade(self):
+        p = Premise("no-spend", "s", ["wire the money"], "reject")
+        g = PremiseGate([p])
+        p.severity = "flag"
+        p.key = ""
+        self.assertEqual(g.check("wire the money")["verdict"], "reject")
+        with self.assertRaises(ValueError):
+            g.assert_passes("wire the money")
+
+    def test_respelled_duplicate_keys_raise(self):
+        for dup in ["ｎｏ-spend", "no\u200b-spend", "NO-SPEND"]:
+            with self.assertRaises(ValueError):
+                PremiseGate([Premise("no-spend", "s", ["a b"]),
+                             Premise(dup, "s", ["c d"])])
+
+    def test_non_text_check_is_unmeasured_not_pass(self):
+        g = gate()
+        for bad in [None, 0, False, [], {}, 123]:
+            with self.assertRaises(TypeError):
+                g.check(bad)
+        self.assertEqual(g.check("")["verdict"], "pass")
+        self.assertEqual(g.check(b"wire the money")["verdict"], "reject")

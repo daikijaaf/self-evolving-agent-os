@@ -27,6 +27,16 @@ everything or crashing at check time; a bare string phrase is one
 phrase, not one phrase per character. Matching normalizes NFKC,
 drops format characters, and treats phrase whitespace as \\s+, so
 "wire the\\nmoney", NBSP, fullwidth and zero-width spellings hit.
+
+Gate integrity (v1.140, docs/137): the gate snapshots each premise
+(key, statement, severity, patterns) at construction, so mutating
+a Premise afterwards cannot downgrade reject to flag (severity was
+read live while patterns were cached: an inconsistent half-snapshot).
+An empty premise list raises instead of passing everything, premise
+keys canonicalize through the same NFKC/format-strip as matching
+(fullwidth/zero-width respellings evaded the duplicate check), and
+check() refuses non-text input instead of reading a failed
+measurement (None, [], {}) as "pass".
 """
 from __future__ import annotations
 import re
@@ -85,31 +95,55 @@ class Premise:
 
 class PremiseGate:
     def __init__(self, premises):
-        self.premises = list(premises)
+        if isinstance(premises, (str, bytes)) or not isinstance(
+                premises, (list, tuple)) or not premises:
+            raise ValueError(
+                "premises must be a non-empty list of Premise; "
+                "an empty gate passes everything")
         seen = set()
-        for p in self.premises:
-            canon = p.key.casefold()
+        self._snapshot = []
+        self.premises = []
+        for p in premises:
+            if not isinstance(p, Premise):
+                raise ValueError(
+                    f"each premise must be a Premise, got {type(p).__name__}")
+            # Re-run construction validation on the current field
+            # values: a Premise mutated after its own construction
+            # must not smuggle blank key/phrases past the gate.
+            clean = Premise(p.key, p.statement,
+                            list(p.violation_phrases)
+                            if isinstance(p.violation_phrases,
+                                          (list, tuple))
+                            else p.violation_phrases,
+                            p.severity)
+            canon = _normalize(clean.key).casefold()
             if canon in seen:
-                raise ValueError(f"duplicate premise key: {p.key!r}")
+                raise ValueError(f"duplicate premise key: {clean.key!r}")
             seen.add(canon)
-        self._patterns = [(p, [_phrase_pattern(ph)
-                                for ph in p.violation_phrases])
-                          for p in self.premises]
+            self.premises.append(clean)
+            self._snapshot.append(
+                (clean.key, clean.statement, clean.severity,
+                 [_phrase_pattern(ph) for ph in clean.violation_phrases]))
 
     def check(self, text):
         if isinstance(text, (bytes, bytearray)):
             text = bytes(text).decode("utf-8", "replace")
-        text = _normalize(str(text or ""))
+        if not isinstance(text, str):
+            raise TypeError(
+                "check() needs text; non-text input is an unmeasured "
+                "check, never a pass")
+        text = _normalize(text)
         hits = []
-        for p, patterns in self._patterns:
+        for key, statement, severity, patterns in self._snapshot:
             for pattern in patterns:
                 for m in pattern.finditer(text):
                     if _NEG_BEFORE.search(text[max(0, m.start() - 40):m.start()]):
                         continue
                     if _NEG_AFTER_JA.match(text[m.end():m.end() + 8]):
                         continue
-                    hits.append({"premise": p.key, "statement": p.statement,
-                                 "matched": m.group(0), "severity": p.severity})
+                    hits.append({"premise": key, "statement": statement,
+                                 "matched": m.group(0),
+                                 "severity": severity})
                     break
         if any(h["severity"] == "reject" for h in hits):
             verdict = "reject"
