@@ -382,5 +382,58 @@ class CapacityTest(unittest.TestCase):
         self.assertLess(rows[1]["nodes_needed"], rows[2]["nodes_needed"])
 
 
+
+class ScaleIntegrityTest(unittest.TestCase):
+    """Degenerate inputs must refuse, not claim capacity (docs/154)."""
+
+    def test_nan_queue_is_unmeasured_not_low(self):
+        pol = AutoscalePolicy()
+        for bad in (float("nan"), float("inf"), -1, True, "10"):
+            with self.assertRaises(ValueError):
+                pol.decide(now=0, current=5, queue_depth=bad)
+        self.assertEqual(pol._down_streak, 0)
+
+    def test_autoscale_policy_and_budget_guards(self):
+        for kw in ({"target_queue_per_agent": 0},
+                    {"target_queue_per_agent": -1},
+                    {"min_agents": True}, {"scale_down_samples": 0},
+                    {"cooldown_up_s": float("nan")},
+                    {"max_scale_up_factor": 0.5}):
+            with self.assertRaises(ValueError):
+                AutoscalePolicy(**kw)
+        pol = AutoscalePolicy()
+        for kw in ({"monthly_cost_per_agent": -10, "monthly_budget": 100},
+                   {"monthly_cost_per_agent": 10},
+                   {"monthly_budget": float("nan"),
+                    "monthly_cost_per_agent": 10},
+                   {"p95_latency_ms": -100, "target_latency_ms": -200},
+                   {"p95_latency_ms": 100}):
+            with self.assertRaises(ValueError):
+                pol.decide(now=0, current=5, queue_depth=10, **kw)
+        with self.assertRaises(ValueError):
+            pol.decide(now=float("nan"), current=5, queue_depth=10)
+        with self.assertRaises(ValueError):
+            pol.decide(now=0, current=-5, queue_depth=100)
+
+    def test_capacity_plan_refuses_degenerate_levers(self):
+        for kw in ({"owners": True}, {"owners": 0.5},
+                   {"owners": float("nan")},
+                   {"owners": 10, "peak_factor": -3},
+                   {"owners": 10, "headroom": -2},
+                   {"owners": 10, "replication": -1},
+                   {"owners": 10, "retention_days": 0},
+                   {"owners": 10, "agents_per_node": 0},
+                   {"owners": 10, "node_monthly_usd": -200},
+                   {"owners": 10,
+                    "token_price_per_million_usd": float("nan")},
+                   {"owners": 10, "hot_days": 200, "warm_days": 100},
+                   {"owners": 10, "tier_rates": {"hot": -1,
+                                                  "warm": 0, "cold": 0}}):
+            with self.assertRaises(ValueError):
+                capacity_plan(**kw)
+        plan = capacity_plan(owners=10, node_monthly_usd=200)
+        self.assertGreaterEqual(plan["monthly_total_usd"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

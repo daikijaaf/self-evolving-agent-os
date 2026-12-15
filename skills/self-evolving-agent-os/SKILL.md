@@ -977,3 +977,13 @@ replays timestamped events, future validation does not freshen,
 anchor never moves back, negative ranking weights (credibility 0.1
 ranked first) refuse. Soul 81 / vessel 90 / proof 31 held; Update,
 not Evolution.
+
+## Scale capacity integrity (v1.156, docs/154)
+Autoscale and capacity claims refuse degenerate inputs: NaN queue
+is unmeasured, never low (it started a scale-down streak before);
+negative cost/budget/latency, unpaired latency/budget inputs,
+bool/fractional owners, negative replication/prices and
+peak_factor < 1 all raise instead of claiming capacity or a
+negative monthly total. Utilisation > 1 stays allowed (real
+overload signal). Gate hardening = detached accumulation
+(docs/87/88), not phase progress; proof 31 held; Update.

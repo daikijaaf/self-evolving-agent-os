@@ -37,6 +37,20 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+def _finite(value, name):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number")
+    return float(value)
+
+
+def _count(value, name, minimum=0):
+    if isinstance(value, bool) or not isinstance(value, int) \
+            or value < minimum:
+        raise ValueError(f"{name} must be an int >= {minimum}")
+    return value
+
+
 # --------------------------------------------------------------------------
 # 1. Distributed multi-node federation: registry, heartbeat, partitions
 # --------------------------------------------------------------------------
@@ -404,10 +418,20 @@ class AutoscalePolicy:
                  target_queue_per_agent=5.0, target_utilization=0.7,
                  cooldown_up_s=60.0, cooldown_down_s=300.0,
                  scale_down_samples=3, max_scale_up_factor=2.0):
-        if not 0 <= min_agents <= max_agents:
+        _count(min_agents, "min_agents")
+        _count(max_agents, "max_agents")
+        _count(scale_down_samples, "scale_down_samples", 1)
+        if min_agents > max_agents:
             raise ValueError("need 0 <= min_agents <= max_agents")
-        if not 0 < target_utilization <= 1:
+        if not 0 < _finite(target_utilization, "target_utilization") <= 1:
             raise ValueError("target_utilization must be in (0, 1]")
+        if _finite(target_queue_per_agent, "target_queue_per_agent") <= 0:
+            raise ValueError("target_queue_per_agent must be positive")
+        if _finite(cooldown_up_s, "cooldown_up_s") < 0 \
+                or _finite(cooldown_down_s, "cooldown_down_s") < 0:
+            raise ValueError("cooldowns must be >= 0")
+        if _finite(max_scale_up_factor, "max_scale_up_factor") < 1:
+            raise ValueError("max_scale_up_factor must be >= 1")
         self.min_agents = min_agents
         self.max_agents = max_agents
         self.target_queue_per_agent = target_queue_per_agent
@@ -421,6 +445,20 @@ class AutoscalePolicy:
 
     def desired(self, current, queue_depth, utilization=None,
                 p95_latency_ms=None, target_latency_ms=None):
+        # A NaN queue is unmeasured, not low: it must refuse, never
+        # start a scale-down streak (measured before this guard).
+        _count(current, "current")
+        if _finite(queue_depth, "queue_depth") < 0:
+            raise ValueError("queue_depth must be >= 0")
+        if utilization is not None \
+                and _finite(utilization, "utilization") < 0:
+            raise ValueError("utilization must be >= 0")
+        if (p95_latency_ms is None) != (target_latency_ms is None):
+            raise ValueError("latency inputs must be given as a pair")
+        if p95_latency_ms is not None and (
+                _finite(p95_latency_ms, "p95_latency_ms") < 0
+                or _finite(target_latency_ms, "target_latency_ms") <= 0):
+            raise ValueError("latency must be >= 0 with positive target")
         reasons = []
         want = self.min_agents
         if queue_depth > 0:
@@ -447,10 +485,18 @@ class AutoscalePolicy:
     def decide(self, now, current, queue_depth, utilization=None,
                p95_latency_ms=None, target_latency_ms=None,
                monthly_cost_per_agent=None, monthly_budget=None):
+        _finite(now, "now")
+        if (monthly_cost_per_agent is None) != (monthly_budget is None):
+            raise ValueError("budget inputs must be given as a pair")
+        if monthly_cost_per_agent is not None and (
+                _finite(monthly_cost_per_agent,
+                        "monthly_cost_per_agent") <= 0
+                or _finite(monthly_budget, "monthly_budget") < 0):
+            raise ValueError("cost must be positive, budget >= 0")
         want, reasons = self.desired(current, queue_depth, utilization,
                                      p95_latency_ms, target_latency_ms)
         ceiling = self.max_agents
-        if monthly_cost_per_agent and monthly_budget is not None:
+        if monthly_cost_per_agent is not None:
             affordable = int(monthly_budget // monthly_cost_per_agent)
             if affordable < ceiling:
                 ceiling = max(self.min_agents, affordable)
@@ -1099,8 +1145,41 @@ def capacity_plan(owners, agents_per_owner=5, tasks_per_agent_day=40,
     illustrative, and the output is a planning estimate, not a load
     test result.
     """
-    if owners <= 0:
-        raise ValueError("owners must be positive")
+    # Every lever is a claim input: bool/NaN/negative values produced
+    # fractional agents and negative monthly totals before this guard.
+    _count(owners, "owners", 1)
+    _count(replication, "replication", 1)
+    for _name, _val in (("agents_per_owner", agents_per_owner),
+                        ("tasks_per_agent_day", tasks_per_agent_day),
+                        ("avg_task_seconds", avg_task_seconds),
+                        ("bytes_per_entry", bytes_per_entry),
+                        ("retention_days", retention_days),
+                        ("agents_per_node", agents_per_node)):
+        if _finite(_val, _name) <= 0:
+            raise ValueError(f"{_name} must be positive")
+    if _finite(peak_factor, "peak_factor") < 1:
+        raise ValueError("peak_factor must be >= 1 (peak, not average)")
+    for _name, _val in (("tokens_per_task", tokens_per_task),
+                        ("ledger_entries_per_task",
+                         ledger_entries_per_task),
+                        ("headroom", headroom)):
+        if _finite(_val, _name) < 0:
+            raise ValueError(f"{_name} must be >= 0")
+    if not 0 < _finite(hot_days, "hot_days") \
+            < _finite(warm_days, "warm_days"):
+        raise ValueError("need 0 < hot_days < warm_days")
+    for _name, _val in (("node_monthly_usd", node_monthly_usd),
+                        ("token_price_per_million_usd",
+                         token_price_per_million_usd)):
+        if _val is not None and _finite(_val, _name) < 0:
+            raise ValueError(f"{_name} must be >= 0")
+    if tier_rates is not None:
+        if not isinstance(tier_rates, dict) \
+                or set(tier_rates) != {"hot", "warm", "cold"}:
+            raise ValueError("tier_rates needs exactly hot/warm/cold")
+        for _tier, _rate in tier_rates.items():
+            if _finite(_rate, f"tier_rates[{_tier}]") < 0:
+                raise ValueError("tier rates must be >= 0")
     agents = owners * agents_per_owner
     tasks_day = agents * tasks_per_agent_day
     avg_tps = tasks_day / 86_400
