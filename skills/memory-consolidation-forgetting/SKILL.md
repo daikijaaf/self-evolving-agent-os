@@ -42,3 +42,9 @@ proxy tier. Private data never goes to free routes.
 ## Implementation status
 thought ledger integration. Playbook governs judgment; runnable helpers are tripwires and
 bookkeeping, not understanding. Gaps stated, not papered over.
+User model (docs/144): modules/user_model.py — attributes with confidence
+(below threshold withheld, never stated), yearly/event/session windows kept
+separate so an event never rewrites the long-run record, four layers
+raw_signal/identity/user_features/memory_profile, decision trace -> user
+intelligence -> support-gated context graph (candidates, never laws).
+Confidence calibration against owner-confirmed outcomes is unmeasured.
