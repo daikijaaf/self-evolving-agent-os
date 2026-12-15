@@ -211,5 +211,46 @@ class TestDeclarativeExtractor(unittest.TestCase):
                     {"id": "b", "line": base + ch, "gold": "risk"}]
             self.assertEqual(score_frozen(rows, gold_hash(rows))["n"], 2)
 
+    def test_invisible_only_gold_line_and_nontext_refused(self):
+        # docs/160: measured before, a gold-none row whose line was
+        # only ZWSP (or BOM+word-joiner+space) plus one risk row
+        # scored n=2, exact 2/2, precision/recall 1.0: docs/104
+        # blank and docs/106 invisible-format intersected. Any
+        # format-character-only line is blank, whatever the gold.
+        for blank in ("\u200b", "\ufeff\u2060 ", "\u200c", "\u200d",
+                      "\u00ad", " \u200b\t"):
+            for gold in ("none", "risk"):
+                rows = [{"id": "a", "line": blank, "gold": gold},
+                        {"id": "b", "line": "リスクがある",
+                         "gold": "risk"}]
+                with self.assertRaises(ValueError):
+                    score_frozen(rows, gold_hash(rows))
+        # Visible content with format characters still scores; the
+        # docs/106 undecided merge question is untouched.
+        rows = [{"id": "a", "line": "リスク\u200dがある",
+                 "gold": "risk"}]
+        self.assertEqual(score_frozen(rows, gold_hash(rows))["n"], 1)
+        # Invisible-only id / brain_id name nothing visible.
+        rows = [{"id": "\u200b", "line": "リスクがある",
+                 "gold": "risk"}]
+        with self.assertRaises(ValueError):
+            score_frozen(rows, gold_hash(rows))
+        with self.assertRaises(ValueError):
+            extract("x", brain=lambda t: "risk", brain_id="\u200b")
+        # Non-text input is unmeasured: measured before, None read
+        # as 'none' and 123/True/list crashed with AttributeError.
+        for bad in (None, 123, True, ["x"], b"risk"):
+            with self.assertRaises(ValueError):
+                extract_declarative(bad)
+            with self.assertRaises(ValueError):
+                extract(bad, brain=lambda t: "risk", brain_id="b")
+        # Blank/invisible-only text keeps declarative_empty, and a
+        # Cf-split cue still abstains rather than rescoring frozen
+        # gold under changed matching.
+        self.assertEqual(extract_declarative("\u200b"),
+                         ("none", "declarative_empty"))
+        self.assertEqual(extract_declarative("ris\u200bk of delay"),
+                         ("none", "declarative_abstain"))
+
 if __name__ == "__main__":
     unittest.main()

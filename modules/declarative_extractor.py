@@ -39,11 +39,38 @@ _CUES = (
 _COMPILED = tuple((k, re.compile(p, re.IGNORECASE)) for k, p in _CUES)
 
 
+def _visible(text):
+    """Text with format characters (Unicode Cf) removed.
+
+    docs/160: a line of only ZWSP/BOM/word-joiner (or any other Cf,
+    incl. ZWNJ/ZWJ/soft hyphen with no base character to join or
+    break) renders nothing; it is blank, not an observation. This
+    decides blankness only: lines with visible content keep their
+    Cf characters, so the docs/106 undecided merge question for
+    ZWNJ/ZWJ/soft hyphen inside real text is untouched.
+    """
+    return "".join(c for c in text
+                   if unicodedata.category(c) != "Cf")
+
+
 def extract_declarative(text):
     """Deterministic fallback. Returns (kind, source). Abstains as
-    'none' when no declarative cue matches; never guesses."""
-    t = (text or "").strip()
-    if not t:
+    'none' when no declarative cue matches; never guesses.
+
+    docs/160: non-text input raises (measured before: None read as
+    a measured 'none', 123/True/list crashed with AttributeError);
+    unmeasured input must not read as a label. Blank or
+    invisible-only text keeps the established declarative_empty.
+    """
+    if not isinstance(text, str):
+        raise ValueError("text must be a string; non-text input is "
+                         "unmeasured, not 'none'")
+    # Blankness is judged on visible text; cue matching still sees
+    # the original, so a Cf-split cue abstains (recorded limit, a
+    # brain must cover it) rather than silently changing scores on
+    # an already-frozen gold set.
+    t = text.strip()
+    if not _visible(text).strip():
         return "none", "declarative_empty"
     for kind, pat in _COMPILED:
         if pat.search(t):
@@ -59,8 +86,14 @@ def extract(text, brain=None, brain_id=None):
     in source as brain_fallback:<reason>. brain_id is recorded so a
     score can never be attributed to an unnamed model.
     """
+    if not isinstance(text, str):
+        raise ValueError("text must be a string; non-text input is "
+                         "unmeasured, not a label a brain can claim")
+    # docs/160: a brain_id of only format characters passed the
+    # strip() check and named nothing visible; attribution needs a
+    # visible name.
     if brain is not None and not (isinstance(brain_id, str)
-                                  and brain_id.strip()):
+                                  and _visible(brain_id).strip()):
         raise ValueError("brain requires a non-empty brain_id; "
                          "an unnamed brain score is unattributable")
     if brain is None and brain_id is not None:
@@ -103,7 +136,8 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
     class_counts = {k: 0 for k in KINDS}
     for r in rows:
         if not isinstance(r, dict) or not isinstance(r.get("id"), str) \
-                or not r["id"].strip() or not isinstance(r.get("line"), str):
+                or not _visible(r["id"]).strip() \
+                or not isinstance(r.get("line"), str):
             raise ValueError("each gold row needs a non-empty string id "
                              "and a string line")
         if r["id"] in seen:
@@ -115,7 +149,13 @@ def score_frozen(rows, frozen_hash, brain=None, brain_id=None):
         # a blank row is a guaranteed-correct free point that
         # inflates n and exact_match; gold non-none on blank is a
         # guaranteed miss. Either way it measures nothing.
-        if not r["line"].strip():
+        # docs/160: docs/104 (blank) and docs/106 (invisible-format
+        # duplicates) intersected here: a line of only ZWSP/BOM/
+        # word-joiner passed strip(), abstained by construction,
+        # and scored a guaranteed gold-none point (measured n=2,
+        # exact 2/2, precision/recall 1.0). Blankness is visible
+        # blankness, for every Cf with no base character.
+        if not _visible(r["line"]).strip():
             raise ValueError("gold row %r has a blank line; a blank "
                              "row is not an observation and must not "
                              "inflate n" % r["id"])

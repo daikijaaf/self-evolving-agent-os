@@ -1,3 +1,13 @@
+## 1.162.0
+- Extractor invisible-blank integrity (docs/160): a gold line of
+  only format characters (ZWSP/BOM/word-joiner) passed the blank
+  check and scored a guaranteed gold-none point at precision/
+  recall 1.0; None read as a measured "none", non-text crashed,
+  format-only brain_id/gold id named nothing visible. Visible-
+  blankness via one Cf helper, non-text raises, cue matching and
+  Cf-in-visible-text untouched. Degrees held soul 81 / vessel 90 /
+  proof 31; Update.
+
 ## 1.161.0
 - Neural score/holdout integrity (docs/159): empty metrics scored
   perfect, NaN/inf/out-of-range predictions clamped to perfect,

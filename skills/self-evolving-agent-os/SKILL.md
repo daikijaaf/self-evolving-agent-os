@@ -1045,3 +1045,17 @@ family, fingerprint covers x/asserted, vault verifies every
 evaluate with read-only counters, predict/train refuse unmeasured
 inputs. Gate hardening = detached accumulation (docs/87/88), not
 phase progress; proof 31 held; Update, not Evolution.
+
+## Extractor invisible-blank integrity (v1.162, docs/160)
+Frozen-gold scoring in declarative_extractor.py judges blankness
+on visible text: a gold line of only format characters (ZWSP,
+BOM, word joiner, ZWNJ/ZWJ/soft hyphen with no base character)
+scored a guaranteed gold-none point at precision/recall 1.0, the
+intersection of docs/104 blank and docs/106 invisible-format.
+Non-text input raises instead of reading "none" (None) or
+crashing (123/True/list); format-only gold id / brain_id refuse.
+Cf inside visible text is untouched (docs/106 merge question
+stays undecided) and cue matching sees the original text, so
+frozen-gold scores do not silently change. Gate hardening =
+detached accumulation (docs/87/88), not phase progress; proof 31
+held; Update, not Evolution.
