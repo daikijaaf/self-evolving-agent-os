@@ -48,3 +48,11 @@ separate so an event never rewrites the long-run record, four layers
 raw_signal/identity/user_features/memory_profile, decision trace -> user
 intelligence -> support-gated context graph (candidates, never laws).
 Confidence calibration against owner-confirmed outcomes is unmeasured.
+Scale layer (docs/145): modules/user_model_store.py — sqlite persistence,
+750-slot registry as initial base with unlimited growth (propose / activate /
+deprecate / merge lifecycle, evolution-cycle candidate generation from
+unregistered observations, recurring trace WHYs, saturated categories),
+batch ingest, support-gated associations, calibration harness (bins/ECE/Brier).
+Measured synthetic: 100k observations 11.5k rows/s, associations 15.6 s
+(quadratic pair counting is the bottleneck), registry 750 -> 800 in one
+evolution cycle. Synthetic calibration only; real calibration unmeasured.
