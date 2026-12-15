@@ -1,3 +1,15 @@
+## 1.164.0
+- Thought-ledger canonical identity (docs/162): outcome replay
+  dedupe was exact detail match, so case/whitespace/format
+  respellings of one evidence moved weight 0.3 -> 0.8; label
+  one-source-one-vote was strip+casefold, so 4 respellings from
+  one source became 4 votes; invisible-only thought text was
+  accepted. Dual canonical forms (labels are identifiers, spacing
+  removed; details are prose, spacing collapsed; hyphens
+  preserved), legacy rows canonical-compared, empty detail stays
+  valid. Claude commanded in 3 rounds, Muse probed/implemented.
+  Degrees held soul 81 / vessel 90 / proof 31; Update.
+
 ## 1.163.0
 - User-model identity integrity (docs/161): sensitive refusal
   evaded 5/5 by spelling (mental-health, health_status,

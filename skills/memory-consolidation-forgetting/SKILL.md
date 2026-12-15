@@ -79,3 +79,12 @@ invisible/NaN/empty-container values are refused, statement
 threshold must stay in (0,1] including after mutation, duplicate
 decision traces do not manufacture pattern support, and an
 unknown graph window raises instead of reading as no associations.
+
+Thought-ledger canonical identity (docs/162): label votes and
+outcome evidence dedupe on canonical identity, not exact
+spelling. Labels are identifiers (NFKC, format characters and
+all spacing removed, casefold; hyphens preserved), outcome
+details are prose (spacing collapsed, not removed), legacy rows
+are canonical-compared on both sides, invisible-only thought
+text and labels are refused, and empty outcome detail stays
+valid. Respelled replay is a retry, never new evidence.

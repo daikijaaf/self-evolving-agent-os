@@ -13,12 +13,31 @@ mark as such.
     print(led.stats(), led.verify_chain())
 """
 from __future__ import annotations
-import hashlib, hmac, math, os, sqlite3
+import hashlib, hmac, math, os, re, sqlite3, unicodedata
 from datetime import datetime, timezone
 
 TYPES = ("premise", "option", "evidence", "counterargument", "decision", "uncertainty")
 RANK = {"auto": 1, "supervisor": 2, "human": 3}
 OUTCOME_DELTA = {"correct": 0.10, "corrected": -0.15, "overturned": -0.25}
+
+
+def _canonical_text(text):
+    # One identity for label votes and outcome evidence (docs/162):
+    # NFKC (fullwidth/NBSP/ideographic space fold), format characters
+    # removed, whitespace runs collapsed, casefolded. Hyphens are
+    # preserved: "re-sign" is not "resign", and "evidence-A" stays a
+    # distinct detail from "evidence A" (undecided, not merged).
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(c for c in text if unicodedata.category(c) != "Cf")
+    return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+def _canonical_label(text):
+    # Labels are identifiers, not prose (docs/162): spacing carries
+    # no label meaning, so identity removes it entirely. Otherwise
+    # "user\u200bfirst" (ZWSP as separator) was a second vote beside
+    # "user first". Hyphens stay: "user-first" is a distinct label.
+    return _canonical_text(text).replace(" ", "")
 
 
 def _now():
@@ -98,8 +117,10 @@ class ThoughtLedger:
                 or thought_type.strip().casefold() not in TYPES:
             raise ValueError(f"type must be one of {TYPES}")
         thought_type = thought_type.strip().casefold()
-        if not isinstance(text, str) or not text.strip():
-            raise ValueError("text must be a non-empty string")
+        if not isinstance(text, str) or not _canonical_text(text):
+            # Invisible-only text (ZWSP+BOM) named no judgment a
+            # third party could verify, yet entered the ledger.
+            raise ValueError("text must contain visible characters")
         confidence = _confidence(confidence)
         if not isinstance(synthetic, bool):
             raise ValueError("synthetic must be a bool")
@@ -121,14 +142,24 @@ class ThoughtLedger:
         thought_id = _thought_id(thought_id)
         source = _canon_source(source)
         self._gate(source)
-        if not isinstance(label, str) or not label.strip():
-            raise ValueError("label must be a non-empty string")
+        if not isinstance(label, str) or not _canonical_label(label):
+            raise ValueError("label must contain visible characters")
         # One source one vote: respelled labels are the same vote.
-        label = label.strip().casefold()
+        # Canonical identity, not strip+casefold: "user first",
+        # "USER  FIRST" and "user\u200bfirst" were three votes.
+        label = _canonical_label(label)
         confidence = _confidence(confidence)
         if self.db.execute("SELECT 1 FROM thoughts WHERE id=?",
                            (thought_id,)).fetchone() is None:
             raise KeyError(thought_id)
+        # Legacy rows stored before canonical labels: compare
+        # canonical on both sides so a respelling of an old vote
+        # does not become a second vote. No history rewrite.
+        for r in self.db.execute(
+                "SELECT label FROM labels WHERE thought_id=? AND source=?",
+                (thought_id, source)):
+            if _canonical_label(r["label"]) == label:
+                return
         weight = confidence * (10.0 if source == "human" else 1.0)
         self.db.execute("INSERT OR IGNORE INTO labels VALUES(?,?,?,?)",
                         (thought_id, label, source, weight))
@@ -162,10 +193,16 @@ class ThoughtLedger:
             raise KeyError(thought_id)
         # Identical replay is a retry, not new evidence: recording it
         # again moved weight every time (5 replays: 0.3 -> 0.8).
-        if self.db.execute(
-                "SELECT 1 FROM outcomes WHERE thought_id=? AND outcome=?"
-                " AND detail=?", (thought_id, outcome, detail)).fetchone():
-            return False
+        # Identity is canonical, compared on both sides so legacy
+        # rows dedupe too: case/whitespace/format respellings of the
+        # same evidence moved weight 0.3 -> 0.8 before docs/162.
+        # Empty detail stays valid and dedupes with blank respellings.
+        canon = _canonical_text(detail)
+        for r in self.db.execute(
+                "SELECT detail FROM outcomes WHERE thought_id=?"
+                " AND outcome=?", (thought_id, outcome)):
+            if _canonical_text(r["detail"] or "") == canon:
+                return False
         self.db.execute("INSERT INTO outcomes VALUES(?,?,?,?)",
                         (thought_id, outcome, detail, _now()))
         if not row["synthetic"]:  # synthetic never moves operational weight
