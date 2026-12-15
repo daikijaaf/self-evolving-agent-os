@@ -28,6 +28,7 @@ import json
 import math
 import re
 import time
+import unicodedata
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 
@@ -62,6 +63,29 @@ def canonical_hash(obj) -> str:
 
 def _now(now):
     return time.time() if now is None else float(now)
+
+
+def _finite(value) -> bool:
+    return (isinstance(value, (int, float))
+            and not isinstance(value, bool) and math.isfinite(value))
+
+
+def _stated(value) -> bool:
+    """True only for a string with visible content: zero-width/format
+    characters and whitespace alone state nothing."""
+    if not isinstance(value, str):
+        return False
+    return bool("".join(c for c in unicodedata.normalize("NFKC", value)
+                        if unicodedata.category(c) != "Cf").strip())
+
+
+def _canonical_word(value) -> str:
+    """Identity for tripwire words: NFKC, format chars and separators
+    removed, casefolded, so respellings are the same word."""
+    if not isinstance(value, str):
+        return ""
+    return "".join(c for c in unicodedata.normalize("NFKC", value).casefold()
+                   if c.isalnum())
 
 
 # ---------------------------------------------------------------- memory
@@ -487,6 +511,14 @@ class Role:
     term_days: int = 365
     can_propose_amendments: bool = True
 
+    def __post_init__(self):
+        if not _finite(self.authority_limit_usd) \
+                or self.authority_limit_usd < 0:
+            raise ValueError("authority_limit_usd must be finite and >= 0")
+        if not isinstance(self.term_days, int) \
+                or isinstance(self.term_days, bool) or self.term_days <= 0:
+            raise ValueError("term_days must be a positive int")
+
 
 @dataclass
 class Rule:
@@ -511,7 +543,7 @@ class Institution:
     """
 
     def __init__(self, name: str, quorum_fraction: float = 0.5):
-        if not 0 < quorum_fraction <= 1:
+        if not _finite(quorum_fraction) or not 0 < quorum_fraction <= 1:
             raise ValueError("quorum_fraction must be in (0,1]")
         self.name = name
         self.quorum_fraction = quorum_fraction
@@ -539,6 +571,10 @@ class Institution:
         role = self.roles.get(role_name)
         if role is None:
             return {"allowed": False, "reason": f"unknown role {role_name}"}
+        if not _finite(amount_usd) or amount_usd < 0:
+            return {"allowed": False,
+                    "reason": "amount is not a finite non-negative number; "
+                              "unmeasured, escalate"}
         if amount_usd > role.authority_limit_usd:
             return {"allowed": False,
                     "reason": f"{role_name} limit {role.authority_limit_usd} "
@@ -554,7 +590,7 @@ class Institution:
         role = self.roles.get(proposer_role)
         if role is None or not role.can_propose_amendments:
             raise ValueError(f"{proposer_role} may not propose amendments")
-        if not new_statement.strip() or new_statement == rule.statement:
+        if not _stated(new_statement) or new_statement == rule.statement:
             raise ValueError("amendment must change the statement")
         self._seq += 1
         pid = f"amend-{self._seq}"
@@ -570,7 +606,9 @@ class Institution:
             raise ValueError("proposal is closed")
         if voter_id not in self.eligible_voters():
             raise ValueError(f"{voter_id} holds no role; not eligible")
-        p["votes"][voter_id] = bool(approve)
+        if not isinstance(approve, bool):
+            raise ValueError("approve must be exactly True or False")
+        p["votes"][voter_id] = approve
         return dict(p["votes"])
 
     def enact(self, proposal_id: str) -> dict:
@@ -589,6 +627,9 @@ class Institution:
         approvals = sum(1 for v in p["votes"].values() if v)
         quorum_needed = math.ceil(self.quorum_fraction * len(eligible))
         reasons = []
+        if not eligible or not cast:
+            reasons.append("no eligible voters or no votes cast: "
+                           "an amendment cannot enact itself")
         if cast < quorum_needed:
             reasons.append(f"quorum {cast}/{quorum_needed} not met")
         threshold = AMENDMENT_THRESHOLDS[p["level"]]
@@ -657,8 +698,12 @@ class HandoverPackage:
         if category not in HANDOVER_CATEGORIES:
             raise ValueError(f"unknown category {category}; "
                              f"use {HANDOVER_CATEGORIES}")
-        lowered = ref.lower()
-        if any(h in lowered for h in _SECRET_HINTS) or len(ref) > 300:
+        if not _stated(ref):
+            raise ValueError("ref must state a reference; blank states "
+                             "nothing")
+        canon = _canonical_word(ref)
+        if any(_canonical_word(h) in canon for h in _SECRET_HINTS) \
+                or len(ref) > 300:
             raise ValueError("ref looks like secret material or is too "
                              "long; store a reference, never a secret")
         self.items.setdefault(category, []).append(ref)
@@ -702,8 +747,9 @@ class KeyEscrowDesign:
         self.recovery_steps = tuple(self.recovery_steps)
         for c in self.custodians:
             for key in c:
-                if any(h in key.lower() for h in _SECRET_HINTS) \
-                        or key.lower() in ("share", "value", "key"):
+                if any(_canonical_word(h) in _canonical_word(key)
+                       for h in _SECRET_HINTS) \
+                        or _canonical_word(key) in ("share", "value", "key"):
                     raise ValueError(
                         "escrow design must not carry secret material; "
                         f"refused field {key!r}")
@@ -711,6 +757,10 @@ class KeyEscrowDesign:
     def validate(self) -> list:
         issues = []
         n = len(self.custodians)
+        if not isinstance(self.threshold, int) \
+                or isinstance(self.threshold, bool):
+            issues.append("threshold is not an int: m-of-n is unmeasured")
+            return issues
         if self.threshold < 2:
             issues.append("threshold < 2: one custodian alone can recover")
         if self.threshold > n:
@@ -727,8 +777,16 @@ class KeyEscrowDesign:
         locations = [c.get("location_type") for c in self.custodians]
         if locations and len(set(locations)) == 1 and n > 1:
             issues.append("all shares in one location type: correlated loss")
-        if self.drill_interval_days > 365:
+        if not _finite(self.drill_interval_days) \
+                or self.drill_interval_days <= 0:
+            issues.append("drill interval is not a finite positive "
+                          "number: unmeasured")
+        elif self.drill_interval_days > 365:
             issues.append("recovery drill rarer than yearly: untested plan")
+        if not _finite(self.rotation_interval_days) \
+                or self.rotation_interval_days <= 0:
+            issues.append("rotation interval is not a finite positive "
+                          "number: unmeasured")
         if not self.recovery_steps:
             issues.append("no written recovery steps")
         return issues
@@ -756,10 +814,14 @@ class SuccessionPlan:
             problems.append("no escrow design")
         else:
             problems.extend("escrow: " + i for i in self.escrow.validate())
-        drill_age_days = (_now(now) - self.last_drill_at) / 86400.0 \
-            if self.last_drill_at else None
+        if not _finite(self.last_drill_at) or not self.last_drill_at:
+            drill_age_days = None
+        else:
+            drill_age_days = (_now(now) - self.last_drill_at) / 86400.0
         if drill_age_days is None:
             problems.append("succession never drilled")
+        elif drill_age_days < 0:
+            problems.append("last drill is in the future: unmeasured")
         elif drill_age_days > 365:
             problems.append(f"last drill {drill_age_days:.0f}d ago (>365d)")
         return {"ready": not problems, "problems": problems,

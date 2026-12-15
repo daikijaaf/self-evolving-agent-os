@@ -942,3 +942,16 @@ Canonical identity (NFKC+format-strip+casefold+separator
 removal), plural frozen kinds are the same kind, degree value
 must be within 0-100 or demoted. Soul 81 / vessel 90 / proof
 31 held; Update, not Evolution.
+
+## Long-horizon governance integrity (v1.153, docs/151)
+Governance gates must not pass degenerate shapes: an amendment
+enacted with zero eligible voters and zero cast votes, NaN and
+negative amounts (and a NaN limit) were within authority,
+vote approve="no" recorded True, zero-width handover refs scored
+completeness 1.0, respelled secrets passed the tripwire, escrow
+threshold 2.5 / NaN drill interval validated clean, and a future
+or NaN succession drill reported ready. Finite non-bool guards,
+at least one eligible voter and cast vote to enact, exact-bool
+approve, stated-field and canonical-word tripwires, int escrow
+threshold, future drill unmeasured. Soul 81 / vessel 90 / proof
+31 held; Update, not Evolution.

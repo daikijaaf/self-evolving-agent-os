@@ -357,5 +357,80 @@ class SensingTests(unittest.TestCase):
         self.assertTrue(cell["single_point_of_failure"])
 
 
+class GovernanceIntegrityTests(unittest.TestCase):
+    """Degenerate shapes must not pass governance gates (docs/151)."""
+
+    def _inst(self, holder="alice"):
+        inst = lh.Institution("x")
+        inst.add_role(lh.Role("r", "m", authority_limit_usd=100), holder)
+        inst.add_rule(lh.Rule("a", "old"))
+        return inst
+
+    def test_zero_voter_amendment_cannot_enact_itself(self):
+        inst = lh.Institution("x")
+        inst.add_role(lh.Role("r", "m"))  # role held by nobody
+        inst.add_rule(lh.Rule("a", "old"))
+        pid = inst.propose_amendment("a", "new", "r")
+        self.assertFalse(inst.enact(pid)["enacted"])
+        self.assertEqual(inst.rules["a"].statement, "old")
+
+    def test_non_finite_or_negative_amount_never_allowed(self):
+        inst = self._inst()
+        for amount in (float("nan"), float("inf"), -1, True, "5"):
+            self.assertFalse(inst.check_authority("r", amount)["allowed"])
+        self.assertTrue(inst.check_authority("r", 100)["allowed"])
+
+    def test_role_limit_must_be_finite_non_negative(self):
+        for limit in (float("nan"), float("inf"), -1, True):
+            with self.assertRaises(ValueError):
+                lh.Role("r", "m", authority_limit_usd=limit)
+
+    def test_vote_approve_must_be_exact_bool(self):
+        inst = self._inst()
+        pid = inst.propose_amendment("a", "new", "r")
+        for approve in ("no", "yes", 1, 0, None):
+            with self.assertRaises(ValueError):
+                inst.vote(pid, "alice", approve)
+        inst.vote(pid, "alice", True)
+        self.assertTrue(inst.enact(pid)["enacted"])
+
+    def test_blank_ref_and_respelled_secret_refused(self):
+        pkg = lh.HandoverPackage("a", "b")
+        for ref in ("", "   ", "\u200b", "pass word: hunter2",
+                    "\uff50\uff41\uff53\uff53\uff57\uff4f\uff52\uff44=x",
+                    "p a s s w o r d"):
+            with self.assertRaises(ValueError):
+                pkg.add_item("runbooks", ref)
+        pkg.add_item("runbooks", "vault-ref:runbooks")
+        self.assertEqual(pkg.completeness()["score"], 0.1)
+
+    def test_escrow_shape_issues(self):
+        custodians = tuple(
+            {"id": str(i), "share_index": i, "location_type": t}
+            for i, t in enumerate(["bank", "lawyer", "safe"]))
+        for kw in ({"threshold": 2.5}, {"threshold": True},
+                   {"threshold": 2, "drill_interval_days": float("nan")},
+                   {"threshold": 2, "rotation_interval_days": -1}):
+            design = lh.KeyEscrowDesign(
+                custodians=custodians, recovery_steps=("s",), **kw)
+            self.assertTrue(design.validate(), kw)
+
+    def test_future_or_nan_drill_not_ready(self):
+        pkg = lh.HandoverPackage("a", "b")
+        for cat in lh.HANDOVER_CATEGORIES:
+            pkg.add_item(cat, f"vault-ref:{cat}")
+        escrow = lh.KeyEscrowDesign(
+            2, tuple({"id": str(i), "share_index": i, "location_type": t}
+                     for i, t in enumerate(["bank", "lawyer", "safe"])),
+            recovery_steps=("step",))
+        for drill in (NOW + DAY, float("nan"), float("inf"), True):
+            plan = lh.SuccessionPlan("r", ("t",), pkg, escrow,
+                                     last_drill_at=drill)
+            self.assertFalse(plan.readiness(now=NOW)["ready"], drill)
+        plan = lh.SuccessionPlan("r", ("t",), pkg, escrow,
+                                 last_drill_at=NOW - 30 * DAY)
+        self.assertTrue(plan.readiness(now=NOW)["ready"])
+
+
 if __name__ == "__main__":
     unittest.main()
