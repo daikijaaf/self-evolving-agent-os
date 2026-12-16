@@ -99,3 +99,15 @@ instead of reading contested, and a respelled origin resolves to
 its registered prior instead of the unknown prior. A reversibility
 dict without a score refuses rather than silently lowering the
 decision threshold; only explicit None means no adjustment.
+
+Credibility overflow and evidence-shape integrity (docs/169):
+finite huge Beta pseudo-counts and outcome weights are computed
+by stable scaling, never raw sums: Beta(1e308, 1e308) trust is
+0.5, and contradictory 1e308-weight outcomes read outcome
+accuracy 0.5 instead of a nan term collapsing to score 1.0.
+Recording an outcome that would overflow stored alpha/beta
+refuses before mutating. Evidence lists validate element types
+at construction and again at credibility() consumption (lists
+are mutable), dict/str evidence refuses with ValueError, None
+normalizes to empty, and superseded_by / derived_from /
+corroboration source_id share the visible-identity canon.

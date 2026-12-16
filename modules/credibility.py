@@ -132,6 +132,18 @@ def _sigmoid(x):
     return 1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, x))))
 
 
+def _beta_mean(a, b):
+    # alpha/(alpha+beta) overflows for finite huge pseudo-counts:
+    # Beta(1e308, 1e308) read trust 0.0, not 0.5 (docs/169).
+    # Scaling by the max is exact-ratio and overflow-free.
+    a, b = _finite(a, "alpha"), _finite(b, "beta")
+    m = max(a, b)
+    if m <= 0:
+        raise ValueError("alpha/beta must be > 0")
+    x, y = a / m, b / m
+    return x / (x + y)
+
+
 @dataclass
 class Source:
     """A provenance origin. Trust is a Beta posterior over its record.
@@ -158,6 +170,8 @@ class Source:
             else _finite(self.beta, "beta")
         if self.alpha <= 0 or self.beta <= 0:
             raise ValueError("alpha/beta must be > 0")
+        # alpha+beta can overflow to inf for finite huge priors;
+        # evidence_n is computed from deltas instead (docs/169).
         self._prior_strength = self.alpha + self.beta
         self._prior_alpha, self._prior_beta = self.alpha, self.beta
         self._events = []  # (at, d_alpha, d_beta): trust as of a time
@@ -168,12 +182,15 @@ class Source:
 
     @property
     def trust(self) -> float:
-        return self.alpha / (self.alpha + self.beta)
+        return _beta_mean(self.alpha, self.beta)
 
     @property
     def evidence_n(self) -> float:
         """Recorded outcome weight beyond the prior."""
-        return max(0.0, self.alpha + self.beta - self._prior_strength)
+        # Delta form: (alpha+beta) - prior is inf-inf=nan at huge
+        # finite priors, which max(0.0, nan) hid as 0.0 (docs/169).
+        return max(0.0, (self.alpha - self._prior_alpha)
+                   + (self.beta - self._prior_beta))
 
     def trust_at(self, now):
         """Trust from prior + events at or before ``now`` only.
@@ -184,10 +201,16 @@ class Source:
         score computed at now=0. Direct calls without ``at`` are
         stamped 0, the epoch every default ``now`` uses."""
         now = _finite(now, "now")
-        a, b = self._prior_alpha, self._prior_beta
+        a_terms = [self._prior_alpha]
+        b_terms = [self._prior_beta]
         for at, da, db in self._events:
             if at <= now:
-                a, b = a + da, b + db
+                a_terms.append(da)
+                b_terms.append(db)
+        # Scaled sums: many finite huge events overflow a+b (docs/169).
+        m = max(max(a_terms), max(b_terms))
+        a = sum(t / m for t in a_terms)
+        b = sum(t / m for t in b_terms)
         return a / (a + b)
 
     def record_outcome(self, score, weight=1.0, at=0.0):
@@ -196,15 +219,24 @@ class Source:
         if w <= 0:
             raise ValueError("weight must be > 0")
         at = _finite(at, "at")
-        self.alpha += w * s
-        self.beta += w * (1.0 - s)
-        self._events.append((at, w * s, w * (1.0 - s)))
+        da, db = w * s, w * (1.0 - s)
+        # Refuse before mutating: a finite huge weight must not
+        # store inf alpha/beta and corrupt every later read.
+        if not (math.isfinite(self.alpha + da)
+                and math.isfinite(self.beta + db)):
+            raise ValueError("outcome weight overflows source trust")
+        self.alpha += da
+        self.beta += db
+        self._events.append((at, da, db))
         return self.trust
 
     def record_correction(self, severity=0.5, at=0.0):
         d = 2.0 * _clamp(severity)
+        at = _finite(at, "at")
+        if not math.isfinite(self.beta + d):
+            raise ValueError("correction overflows source trust")
         self.beta += d
-        self._events.append((_finite(at, "at"), 0.0, d))
+        self._events.append((at, 0.0, d))
         return self.trust
 
 
@@ -216,6 +248,8 @@ class Corroboration:
     at: float = 0.0
 
     def __post_init__(self):
+        if not _canon(self.source_id):
+            raise ValueError("corroboration needs a visible source_id")
         if isinstance(self.stance, bool) or self.stance not in (1, -1):
             raise ValueError("stance must be +1 or -1")
         if not 0.0 <= _finite(self.strength, "strength") <= 1.0:
@@ -246,6 +280,27 @@ class Correction:
         if not 0.0 <= _finite(self.severity, "severity") <= 1.0:
             raise ValueError("severity must be in 0..1")
         _finite(self.at, "at")
+
+
+def _evidence_list(value, name, kind):
+    # Dict/str evidence raised AttributeError deep in credibility()
+    # (docs/169); refuse at the boundary with the module's ValueError.
+    # None means no evidence yet and normalizes to [].
+    if value is None:
+        return []
+    if isinstance(value, (str, bytes, dict)):
+        raise ValueError(f"{name} must be a sequence of {kind.__name__}")
+    try:
+        items = list(value)
+    except TypeError:
+        raise ValueError(
+            f"{name} must be a sequence of {kind.__name__}") from None
+    for entry in items:
+        if not isinstance(entry, kind):
+            raise ValueError(
+                f"{name} entries must be {kind.__name__}, "
+                f"got {type(entry).__name__}")
+    return items
 
 
 @dataclass
@@ -299,6 +354,27 @@ class Item:
             # "abc" would silently become parents ('a','b','c').
             raise ValueError("derived_from must be a sequence of ids")
         self.derived_from = tuple(self.derived_from)
+        # Identity fields share the docs/168 canon: a non-text or
+        # invisible superseded_by/parent applied caps and derivation
+        # lookups for nobody (docs/169). ""/None mean absent for
+        # source_id (unknown prior) and superseded_by (not superseded).
+        if self.source_id is None:
+            self.source_id = ""
+        elif self.source_id != "" and not _canon(self.source_id):
+            raise ValueError("source_id must be visible text or empty")
+        if self.superseded_by is None:
+            self.superseded_by = ""
+        elif self.superseded_by != "" and not _canon(self.superseded_by):
+            raise ValueError("superseded_by must be visible text or empty")
+        for parent in self.derived_from:
+            if not _canon(parent):
+                raise ValueError("derived_from ids must be visible text")
+        self.corroborations = _evidence_list(
+            self.corroborations, "corroborations", Corroboration)
+        self.outcomes = _evidence_list(
+            self.outcomes, "outcomes", Outcome)
+        self.corrections = _evidence_list(
+            self.corrections, "corrections", Correction)
 
     @property
     def half_life(self) -> float:
@@ -386,6 +462,11 @@ def credibility(item: Item, sources=None, now=0.0, parent_scores=None):
     now): recompute on read, never store the score as truth.
     """
     now = _finite(now, "now")
+    # Lists are mutable after construction; revalidate at the
+    # consumption boundary so appended dicts refuse, not explode.
+    _evidence_list(item.corroborations, "corroborations", Corroboration)
+    _evidence_list(item.outcomes, "outcomes", Outcome)
+    _evidence_list(item.corrections, "corrections", Correction)
     origin = _resolve_source(sources, item.source_id)
     origin_trust = origin.trust_at(now)
     terms = {}
@@ -423,13 +504,25 @@ def credibility(item: Item, sources=None, now=0.0, parent_scores=None):
         + sum(v * 0.75 ** i for i, v in enumerate(refutes)))
 
     past_outcomes = [o for o in item.outcomes if o.at <= now]
-    n_out = sum(o.weight for o in past_outcomes)
-    if n_out > 0:
-        acc = (1.0 + sum(o.weight * o.score for o in past_outcomes)) \
-            / (2.0 + n_out)
-        terms["outcome_accuracy"] = 2.2 * (acc - 0.5) * n_out / (n_out + 3.0)
+    if past_outcomes:
+        # Scale weights by the max: two finite 1e308 weights summed
+        # to inf, acc collapsed and the term went nan, reading
+        # score 1.0 established from contradictory evidence (docs/169).
+        # Prior pseudo-counts scale with the weights, so the formula
+        # is unchanged mathematically.
+        scale = max(o.weight for o in past_outcomes)
+        scaled = [(o.weight / scale, o.score) for o in past_outcomes]
+        n_scaled = sum(w for w, _ in scaled)
+        acc = (1.0 / scale + sum(w * sc for w, sc in scaled)) \
+            / (2.0 / scale + n_scaled)
+        saturation = n_scaled / (n_scaled + 3.0 / scale)
+        terms["outcome_accuracy"] = 2.2 * (acc - 0.5) * saturation
+        n_out = sum(o.weight for o in past_outcomes)
+        if not math.isfinite(n_out):
+            n_out = 1.7976931348623157e308  # finite floor, not inf
     else:
         acc = None
+        n_out = 0.0
         terms["outcome_accuracy"] = 0.0
 
     penalty, n_corr = 0.0, 0
@@ -692,6 +785,8 @@ def label_state(votes, sources=None, now=0.0):
     now = _finite(now, "now")
     best_by_group = {}
     for v in votes:
+        if not isinstance(v, dict):
+            raise ValueError("votes must be dicts with label/source_id")
         if _finite(v.get("at", now), "at") > now:
             continue  # a vote cast in the future has not been cast
         # Labels are identities (docs/168): Yes / "yes " / YES from

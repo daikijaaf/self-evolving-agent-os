@@ -1,6 +1,7 @@
 import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from credibility import (UNIFICATION_MAP, CredibilityEngine, Item, Source,
+from credibility import (UNIFICATION_MAP, Corroboration, CredibilityEngine,
+                         Item, Outcome, Source,
                          band, cost_tier_selection, credibility,
                          decision_gate, decision_threshold,
                          derived_credibility, forgetting_state, label_state,
@@ -497,6 +498,54 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(
             label_state([{"label": "x", "source_id": "a"}])["label"],
             "x")
+
+    def test_overflow_and_evidence_shape_integrity(self):
+        # docs/169: Beta(1e308, 1e308) read trust 0.0; contradictory
+        # 1e308-weight outcomes read score 1.0 established via nan;
+        # dict/str evidence raised AttributeError; superseded_by=123
+        # or ZWSP applied the cap; derived_from=[123, None] passed.
+        huge = Source("s", alpha=1e308, beta=1e308)
+        self.assertEqual(huge.trust, 0.5)
+        self.assertEqual(huge.trust_at(0), 0.5)
+        self.assertEqual(huge.evidence_n, 0.0)
+        rep = credibility(Item("i", outcomes=[
+            Outcome(1, weight=1e308), Outcome(0, weight=1e308)]))
+        self.assertEqual(rep["outcome_accuracy"], 0.5)
+        self.assertLess(rep["score"], 0.65)
+        self.assertTrue(rep["outcome_n"] < float("inf"))
+        # Record overflow refuses before mutating.
+        src = Source("s", alpha=1e308, beta=1)
+        with self.assertRaises(ValueError):
+            src.record_outcome(1, weight=1e308)
+        self.assertEqual((src.alpha, src.beta), (1e308, 1))
+        # Evidence shapes refuse at construction and at consumption.
+        for bad in ({"corroborations": [{"source_id": "x"}]},
+                    {"outcomes": "abc"}, {"corrections": [123]}):
+            with self.assertRaises(ValueError):
+                Item("i", **bad)
+        mutated = Item("i")
+        mutated.outcomes.append({"score": 1})
+        with self.assertRaises(ValueError):
+            credibility(mutated)
+        with self.assertRaises(ValueError):
+            label_state(["yes"])
+        # Identity fields share the docs/168 canon.
+        for bad in ({"superseded_by": 123}, {"superseded_by": "\u200b"},
+                    {"derived_from": [123, None]},
+                    {"derived_from": ["\u200b"]},
+                    {"source_id": 123}):
+            with self.assertRaises(ValueError):
+                Item("i", **bad)
+        with self.assertRaises(ValueError):
+            Corroboration("\u200b")
+        # Normal shapes unchanged.
+        self.assertEqual(Item("i", outcomes=None).outcomes, [])
+        self.assertEqual(Item("i", source_id=None).source_id, "")
+        self.assertEqual(Item("i", superseded_by=None).superseded_by, "")
+        self.assertEqual(Item("i", derived_from=["a", "b"]).derived_from,
+                         ("a", "b"))
+        self.assertEqual(credibility(Item("i", outcomes=[
+            Outcome(1), Outcome(0)]))["outcome_accuracy"], 0.5)
 
 
 if __name__ == "__main__":

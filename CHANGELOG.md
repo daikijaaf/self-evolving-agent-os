@@ -1,3 +1,21 @@
+## 1.171.0
+- Credibility overflow and evidence-shape integrity (docs/169):
+  Beta(1e308, 1e308) read trust 0.0 and contradictory
+  1e308-weight outcomes read score 1.0 established via a nan
+  term; dict/str evidence raised AttributeError; superseded_by
+  123/ZWSP applied the cap and derived_from=[123, None] passed.
+  Trust, trust_at and outcome aggregation now compute by stable
+  scaling, record paths refuse atomically before storing inf,
+  evidence lists validate at construction and consumption, and
+  identity fields share the docs/168 visible canon. Claude
+  commanded in 2 rounds; round-1 re-added existing guards and
+  missed the outcome overflow and skill-sync, round-2 invented
+  types/signatures and refused the legitimate empty default;
+  the verified subset was implemented. Degrees held soul 81 /
+  vessel 90 / proof 31; detached gate hardening, Update.
+  Suites: modules 639 tests OK, starter 305 tests OK (working
+  tree includes untracked somatic work not in this commit).
+
 ## 1.170.0
 - Credibility canonical identity (docs/168): label_state split
   Yes / "yes " / YES from three independent sources into contested
