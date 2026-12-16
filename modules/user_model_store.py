@@ -12,11 +12,44 @@ Same hard rules as user_model: confidence in [0,1], below-threshold values
 withheld, windows separate, owner correction wins, sensitive attributes
 refused, unobserved is unmeasured. No private data ships in this module;
 the synthetic generator is seeded and labelled synthetic.
+
+Integrity (v1.166, docs/164): the store follows the parent module's
+contracts instead of looser copies. Source canonicalizes through
+_canon like user_model.observe, so an owner row arriving as "Owner"
+keeps owner protection instead of being system-overwritable; note
+and rationale must be strings ("" allowed, the default); now must
+be a finite non-bool number in state/effective/associations
+(NaN/-inf read as zero age, immortal confidence); support,
+auto_activate_support and generate min_support are non-bool ints
+in range (int("99") manufactured support, auto_activate=-1
+activated every proposal); associations validates window and
+limit like state validates window; whys refuses a bare string
+(per-character WHY tokens); self-merge/self-link compare canonical
+forms and link cycles refuse; ingest_batch refuses str/bytes/dict
+and non-dict rows with ValueError, tuple/generator rows still work.
 """
 from __future__ import annotations
 import json, math, os, random, sqlite3, time
 from user_model import (HALF_LIFE, LAYERS, STATEMENT_THRESHOLD, WINDOWS,
                         _SENSITIVE, _canon, _finite_unit)
+
+def _valid_now(now):
+    """now=None means current time; anything else must be a finite
+    non-bool number. NaN/-inf made max(0.0, now-ts) read zero age,
+    so stated confidence never decayed (docs/164)."""
+    if now is None:
+        return time.time()
+    if isinstance(now, bool) or not isinstance(now, (int, float)) \
+            or not math.isfinite(float(now)):
+        raise ValueError(f"now must be a finite number, got {now!r}")
+    return float(now)
+
+
+def _valid_count(value, name, lo):
+    if isinstance(value, bool) or not isinstance(value, int) or value < lo:
+        raise ValueError(f"{name} must be an int >= {lo}, got {value!r}")
+    return value
+
 
 # 25 categories x 30 slots = 750. Slots are schema capacity, not evidence:
 # an empty slot is unmeasured, never a claim about a person.
@@ -106,6 +139,9 @@ class UserModelStore:
                           rationale="", support=0):
         """Register a candidate attribute beyond the base. No upper limit."""
         name, category = _canon(name), _canon(category)
+        if not isinstance(rationale, str):
+            raise ValueError("rationale must be a string")
+        support = _valid_count(support, "support", 0)
         if name in _SENSITIVE:
             raise ValueError(f"sensitive attribute refused: {name}")
         if layer not in LAYERS:
@@ -118,7 +154,7 @@ class UserModelStore:
             cur = self.db.execute(
                 "INSERT INTO registry(category,name,layer,status,rationale,"
                 "support,created_ts) VALUES (?,?,?,'proposed',?,?,?)",
-                (category, name, layer, rationale, int(support), time.time()))
+                (category, name, layer, rationale, support, time.time()))
         return {"name": name, "status": "proposed", "created": True,
                 "slot": cur.lastrowid}
 
@@ -143,6 +179,8 @@ class UserModelStore:
     def merge_attribute(self, name, into):
         """Fold one attribute into another; reads resolve to the target."""
         into = _canon(into)
+        if _canon(name) == into:
+            raise ValueError("cannot merge attribute into itself")
         if self.db.execute("SELECT 1 FROM registry WHERE name=?",
                            (into,)).fetchone() is None:
             raise ValueError(f"unknown merge target: {into}")
@@ -176,6 +214,7 @@ class UserModelStore:
         (3) categories whose active slots are mostly observed (saturated),
             proposing the next slot in that category.
         Returns proposals created (status=proposed, awaiting activation)."""
+        min_support = _valid_count(min_support, "min_support", 1)
         created = []
         known = {r[0] for r in self.db.execute("SELECT name FROM registry")}
         for attr, users in self.db.execute(
@@ -220,6 +259,9 @@ class UserModelStore:
     def evolve_registry(self, *, min_support=3, auto_activate_support=None):
         """One evolution cycle: generate candidates, optionally activate
         those whose measured support clears the given floor."""
+        if auto_activate_support is not None:
+            auto_activate_support = _valid_count(
+                auto_activate_support, "auto_activate_support", 0)
         candidates = self.generate_candidates(min_support=min_support)
         activated = []
         if auto_activate_support is not None:
@@ -233,9 +275,19 @@ class UserModelStore:
                 "registry": self.registry_counts()}
 
     def link_identity(self, user, alias):
+        user, alias = _canon(user), _canon(alias)
+        if user == alias:
+            raise ValueError("cannot link identity to itself")
+        # A cycle makes identity resolution arbitrary (which member
+        # _user lands on depends on entry point; the seen-set guard
+        # prevents looping, not arbitrariness), so refuse creating
+        # one. Parent user_model.link_identity does not refuse;
+        # this divergence is deliberate (docs/164).
+        if self._user(user) == alias:
+            raise ValueError("link would create identity cycle")
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO aliases VALUES (?,?)",
-                            (_canon(alias), _canon(user)))
+                            (alias, user))
 
     def _user(self, user):
         u, seen = _canon(user), set()
@@ -266,12 +318,31 @@ class UserModelStore:
         if isinstance(ts, bool) or not isinstance(ts, (int, float)) \
                 or not math.isfinite(float(ts)) or float(ts) > now:
             raise ValueError("ts must be a finite past timestamp")
+        # Source identity canonicalizes like user_model.observe:
+        # an owner row stored as "Owner" was system-overwritable
+        # because the SQL guard compares exact 'owner' (docs/164).
+        source = _canon(r.get("source", "system"))
+        note = r.get("note", "")
+        if not isinstance(note, str):
+            raise ValueError("note must be a string")
         return (_canon(r["user"]), attr, window, json.dumps(value),
                 _finite_unit(r["confidence"], "confidence"), layer,
-                r.get("source", "system"), r.get("note", ""), float(ts))
+                source, note, float(ts))
 
     def ingest_batch(self, rows):
         """One transaction. Owner rows are never overwritten by system rows."""
+        if isinstance(rows, (str, bytes, dict)):
+            raise ValueError(
+                "ingest_batch requires an iterable of dicts, "
+                "not str/bytes/single dict")
+        try:
+            rows = list(rows)
+        except TypeError:
+            raise ValueError(
+                "ingest_batch requires an iterable of dicts") from None
+        for r in rows:
+            if not isinstance(r, dict):
+                raise ValueError("each ingest row must be a dict")
         now = time.time()
         tuples = [self._row_tuple(r, now) for r in rows]  # validate all first
         sql = """INSERT INTO observations
@@ -303,7 +374,7 @@ class UserModelStore:
     def state(self, user, window="yearly", *, now=None):
         if window not in WINDOWS:
             raise ValueError(f"unknown window: {window!r}")
-        now = time.time() if now is None else now
+        now = _valid_now(now)
         u = self._user(user)
         stated, withheld = {}, []
         for rec in self.db.execute(
@@ -321,7 +392,7 @@ class UserModelStore:
                 "below_threshold": withheld}
 
     def effective(self, user, attribute, *, now=None):
-        now = time.time() if now is None else now
+        now = _valid_now(now)
         u, attr = self._user(user), _canon(attribute)
         for window in ("session", "event", "yearly"):
             rec = self.db.execute(
@@ -341,9 +412,17 @@ class UserModelStore:
         now = time.time()
         rows = []
         for t in traces:
-            whys = [w.strip() for w in t["whys"]
+            if isinstance(t["whys"], (str, bytes)):
+                raise ValueError(
+                    "whys must be a sequence of strings, not a string")
+            try:
+                raw_whys = list(t["whys"])
+            except TypeError:
+                raise ValueError(
+                    "whys must be a sequence of strings") from None
+            whys = [w.strip() for w in raw_whys
                     if isinstance(w, str) and w.strip()]
-            if not whys or len(whys) != len(t["whys"]):
+            if not whys or len(whys) != len(raw_whys):
                 raise ValueError("every WHY must be non-blank text")
             if not isinstance(t["transaction"], str) \
                     or not t["transaction"].strip():
@@ -374,10 +453,14 @@ class UserModelStore:
         Inverted index over stated items; pair counting is per user over
         that user's stated set only. Candidates, never laws.
         """
+        if window not in WINDOWS:
+            raise ValueError(f"unknown window: {window!r}")
         if isinstance(min_support, bool) or not isinstance(min_support, int) \
                 or min_support < 2:
             raise ValueError("min_support must be an int >= 2")
-        now = time.time() if now is None else now
+        if limit is not None:
+            limit = _valid_count(limit, "limit", 1)
+        now = _valid_now(now)
         by_user = {}
         for rec in self.db.execute(
                 "SELECT user,attribute,value_json,confidence,ts "
@@ -408,7 +491,7 @@ class UserModelStore:
                for (a, b), n in pair_counts.items()
                if n >= min_support]
         out.sort(key=lambda d: (-d["support_users"], d["pair"]))
-        return out[:limit] if limit else out
+        return out[:limit] if limit is not None else out
 
     def counts(self):
         q = lambda s: self.db.execute(s).fetchone()[0]

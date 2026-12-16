@@ -56,3 +56,18 @@ names refuse. Concatenation, homoglyphs and synonyms stay
 undecided residuals, never claimed closed. Verify a commander's
 spec by executing it before implementing; two of three rounds
 this cycle failed that check.
+
+## Store copies follow parent contracts (v1.166, docs/164)
+A persistence copy of a hardened module is a looser gate until
+measured: user_model canonicalized source (docs/161) while the
+SQLite store stored "Owner" raw, and its exact-match SQL guard
+then let system rows overwrite the owner fix. Canonicalize
+identity at the single write point before storage so exact
+guards downstream become sound; raise for non-string
+source/note/rationale instead of str() coercion, which
+manufactures "none"/"true". Guard completeness: a now/timestamp
+check must refuse bool, str, NaN and inf as a unit, on every
+read path (state, effective, associations), because NaN age
+reads as zero decay. Self-reference checks compare canonical
+forms, and batch APIs accept any iterable of dicts while
+refusing str/bytes/single-dict masquerading as the batch.

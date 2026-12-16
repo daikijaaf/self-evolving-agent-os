@@ -113,5 +113,95 @@ class TestCalibration(unittest.TestCase):
         self.assertGreater(over["ece"], 0.1)
 
 
+class TestStoreIntegrity(unittest.TestCase):
+    """docs/164: store follows parent contracts, not looser copies."""
+
+    def test_owner_source_respelling_keeps_protection(self):
+        s = ums.UserModelStore(); s.seed_registry()
+        s.observe("u1", "price_00", "sys", confidence=0.9, source="system")
+        s.observe("u1", "price_00", "owner_fix", confidence=1.0,
+                  source="Owner")
+        s.observe("u1", "price_00", "sys2", confidence=0.99,
+                  source="system")
+        stated = s.state("u1")["stated"]["price_00"]
+        self.assertEqual(stated["value"], "owner_fix")
+        self.assertEqual(stated["source"], "owner")
+
+    def test_source_and_note_must_be_strings(self):
+        s = ums.UserModelStore()
+        for kw in ({"source": 123}, {"source": None}, {"source": True},
+                   {"source": ""}, {"note": 123}, {"note": None}):
+            with self.assertRaises(ValueError):
+                s.observe("u1", "a", "v", confidence=0.9, **kw)
+        s.observe("u1", "a", "v", confidence=0.9, note="")  # default ok
+
+    def test_now_must_be_finite(self):
+        s = ums.UserModelStore()
+        s.observe("u1", "a", "v", confidence=0.9)
+        for bad in (float("nan"), float("inf"), float("-inf"), True, "x"):
+            with self.assertRaises(ValueError):
+                s.state("u1", now=bad)
+            with self.assertRaises(ValueError):
+                s.effective("u1", "a", now=bad)
+            with self.assertRaises(ValueError):
+                s.associations(now=bad)
+
+    def test_support_counts_validated(self):
+        s = ums.UserModelStore(); s.seed_registry()
+        for bad in (True, -5, 2.9, "99", None):
+            with self.assertRaises(ValueError):
+                s.propose_attribute("x_attr", "emergent", support=bad)
+        with self.assertRaises(ValueError):
+            s.propose_attribute("x_attr", "emergent", rationale=None)
+        with self.assertRaises(ValueError):
+            s.propose_attribute("x_attr", "emergent", rationale=123)
+        self.assertTrue(s.propose_attribute(
+            "x_attr", "emergent", rationale="", support=0)["created"])
+        for bad in (-1, "no", float("nan"), True):
+            with self.assertRaises(ValueError):
+                s.evolve_registry(auto_activate_support=bad)
+        for bad in (0, True, "3"):
+            with self.assertRaises(ValueError):
+                s.generate_candidates(min_support=bad)
+
+    def test_associations_window_and_limit_validated(self):
+        s = ums.UserModelStore()
+        with self.assertRaises(ValueError):
+            s.associations(window="bogus")
+        for bad in (-1, 0, True, "1"):
+            with self.assertRaises(ValueError):
+                s.associations(limit=bad)
+        self.assertEqual(s.associations(limit=1), [])
+
+    def test_whys_bare_string_refused_tuple_ok(self):
+        s = ums.UserModelStore()
+        with self.assertRaises(ValueError):
+            s.add_traces_batch([{"user": "u1", "whys": "abc",
+                                 "transaction": "t"}])
+        self.assertEqual(s.add_traces_batch(
+            [{"user": "u1", "whys": ("gift",), "transaction": "t"}]), 1)
+
+    def test_self_merge_and_link_cycle_refused_canonically(self):
+        s = ums.UserModelStore(); s.seed_registry()
+        with self.assertRaises(ValueError):
+            s.merge_attribute("price_03", "Price-03")
+        with self.assertRaises(ValueError):
+            s.link_identity("U9", "u9")
+        s.link_identity("alice", "bob")       # bob -> alice
+        with self.assertRaises(ValueError):
+            s.link_identity("bob", "alice")   # would close a cycle
+        s.link_identity("alice", "bob")       # idempotent relink ok
+
+    def test_ingest_batch_shape(self):
+        s = ums.UserModelStore()
+        row = {"user": "u1", "attribute": "a", "value": "v",
+               "confidence": 0.9}
+        for bad in ("abc", b"abc", row, [row, "nope"], 123):
+            with self.assertRaises(ValueError):
+                s.ingest_batch(bad)
+        self.assertEqual(s.ingest_batch((row,)), 1)          # tuple ok
+        self.assertEqual(s.ingest_batch(iter([row])), 1)     # generator ok
+
+
 if __name__ == "__main__":
     unittest.main()

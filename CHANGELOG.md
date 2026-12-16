@@ -1,3 +1,21 @@
+## 1.166.0
+- User-model-store integrity (docs/164): owner row arriving as
+  source="Owner" was stored uncanonicalized and system-overwritten
+  (SQL guard compares exact 'owner'; parent canonicalizes since
+  docs/161), now=NaN/-inf stated immortal confidence in
+  state/effective/associations, support="99" coerced and
+  auto_activate_support=-1 activated every proposal, whys="abc"
+  stored per-character tokens, associations(window="bogus")
+  returned [] and limit=-1/0/True mis-sliced, respelled
+  self-merge/self-link and link cycles accepted. Store now
+  follows parent contracts: _canon source, string note/rationale,
+  finite now guard, non-bool int counts, window/limit validation,
+  canonical self-reference and cycle refusal, ingest shape
+  ValueError with tuple/generator preserved. why_patterns
+  min_support, generate limit and calibrate bins bound undecided.
+  Claude commanded in 3 rounds, Muse probed/verified/implemented.
+  Degrees held soul 81 / vessel 90 / proof 31; Update.
+
 ## 1.165.0
 - Proxy-label canonical identity (docs/163): claim_allowed allowed
   proxy evidence for human__gold, human.gold, human<ZWSP>gold,
