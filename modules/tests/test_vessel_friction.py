@@ -7,11 +7,11 @@ class VesselFrictionTest(unittest.TestCase):
         r=asyncio.run(_wave(10,n=20,latency=0.001))
         self.assertLessEqual(r['peak'],10); self.assertEqual(r['done'],20)
     def test_score_caps_provider(self):
-        m={"speedup_50_vs_1":48,"benchmark_cycle":{"elapsed_s":0.4},"cost_per_outcome_usd":0}
+        m={"speedup_50_vs_1":48,"benchmark_cycle":{"elapsed_s":0.4,"rc":0},"cost_per_outcome_usd":0}
         self.assertEqual(vessel_score(m),86)
 
 class VesselFrictionIntegrityTest(unittest.TestCase):
-    BASE={"speedup_50_vs_1":48,"benchmark_cycle":{"elapsed_s":0.4},
+    BASE={"speedup_50_vs_1":48,"benchmark_cycle":{"elapsed_s":0.4,"rc":0},
           "cost_per_outcome_usd":0}
     def test_failed_measurement_never_raises_score(self):
         self.assertEqual(vessel_score(dict(self.BASE)),86)
@@ -21,10 +21,23 @@ class VesselFrictionIntegrityTest(unittest.TestCase):
                     vessel_score({**self.BASE,key:bad})
             with self.assertRaises(ValueError):
                 vessel_score({**self.BASE,
-                              "benchmark_cycle":{"elapsed_s":bad}})
+                              "benchmark_cycle":{"elapsed_s":bad,"rc":0}})
         with self.assertRaises(ValueError):
             vessel_score({**self.BASE,"benchmark_cycle":{}})
         with self.assertRaises(ValueError): vessel_score(None)
+    def test_failed_or_unknown_benchmark_never_scores(self):
+        # docs/171: rc=1 fast failure and rc-less dict scored 86;
+        # rc=False passes isinstance(int) and ==0, must refuse.
+        for bench in [{"elapsed_s":0.01,"rc":1},{"elapsed_s":0.4},
+                      {"elapsed_s":0.4,"rc":False},
+                      {"elapsed_s":0.4,"rc":True},
+                      {"elapsed_s":0.4,"rc":"0"},
+                      {"elapsed_s":0.4,"rc":0.0},
+                      {"elapsed_s":0.4,"rc":-1},
+                      {"elapsed_s":0.4,"rc":None}]:
+            with self.assertRaises(ValueError):
+                vessel_score({**self.BASE,"benchmark_cycle":bench})
+        self.assertEqual(vessel_score(dict(self.BASE)),86)
     def test_wave_shapes(self):
         for kw in [dict(inflight=0),dict(inflight=True),
                    dict(inflight=5,n=0),dict(inflight=5,n=-3),

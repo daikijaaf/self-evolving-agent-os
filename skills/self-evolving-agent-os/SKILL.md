@@ -1059,3 +1059,16 @@ stays undecided) and cue matching sees the original text, so
 frozen-gold scores do not silently change. Gate hardening =
 detached accumulation (docs/87/88), not phase progress; proof 31
 held; Update, not Evolution.
+
+## Vessel friction benchmark-rc integrity (v1.173, docs/171)
+vessel_score requires benchmark_cycle.rc present, exact non-bool
+int, == 0: a fast-failing benchmark (rc=1) and an rc-less dict
+both scored the normal 86 under the docs/130 premise that a
+failed measurement must never raise the score, and rc=False
+passes isinstance(int)/==0. Missing rc is provenance-unknown,
+not success; strict refusal over score-0 sentinel or provenance
+field. Speedup >=50 saturates the throughput component by
+design; asserted speedup/cost provenance and elapsed=0 stay
+recorded residuals. Gate hardening = detached accumulation
+(docs/87/88), not phase progress; proof 31 held; Update, not
+Evolution.

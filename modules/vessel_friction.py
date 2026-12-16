@@ -12,6 +12,14 @@ normal measured 86. _wave shapes are positive ints, latency finite
 >= 0 (negative latency inflated throughput), rate_limit a positive
 int or None (NaN silently disabled the simulated limit while the
 result still claimed simulation).
+
+Integrity (docs/171): vessel_score requires benchmark_cycle.rc
+present, exact non-bool int, == 0. A fast-failing benchmark
+(rc=1, elapsed 0.01) and an rc-less dict both scored the normal
+86; rc=False would pass isinstance/==0 checks. Missing rc is
+provenance-unknown, not success. Finite speedup >= 50 saturates
+the throughput component by design (asserted-value provenance,
+like asserted cost 0, stays a recorded residual).
 """
 import asyncio, math, subprocess, sys, time
 
@@ -84,6 +92,11 @@ def vessel_score(m):
     bench=m.get("benchmark_cycle")
     if not isinstance(bench, dict):
         raise ValueError("benchmark_cycle must be a dict with elapsed_s")
+    rc=bench.get("rc")
+    if isinstance(rc, bool) or not isinstance(rc, int) or rc!=0:
+        raise ValueError(
+            f"benchmark_cycle.rc must be exact int 0 (successful "
+            f"measurement), got {rc!r}")
     speedup=_finite(m.get("speedup_50_vs_1"), "speedup_50_vs_1", lo=0)
     elapsed=_finite(bench.get("elapsed_s"), "benchmark_cycle.elapsed_s", lo=0)
     cost=_finite(m.get("cost_per_outcome_usd"), "cost_per_outcome_usd", lo=0)

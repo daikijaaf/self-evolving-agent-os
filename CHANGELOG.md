@@ -1,3 +1,20 @@
+## 1.173.0
+- Vessel friction benchmark-rc integrity (docs/171):
+  vessel_score never read benchmark_cycle.rc, so a fast-failing
+  benchmark (rc=1, elapsed 0.01) and an rc-less dict both scored
+  the normal 86, and the tests pinned rc-less as success.
+  rc must now be present, exact non-bool int, == 0 (rc=False
+  passes isinstance/==0), else ValueError. Normal dict still 86,
+  live measure() rc 0 score 86; no in-repo consumer existed.
+  Speedup >=50 component saturation and asserted cost/elapsed=0
+  stay recorded residuals. Claude commanded in 2 rounds; round-1
+  speedup falsifier/proof-32 and round-2 invented API shape
+  failed execution verification; the verified subset was
+  implemented. Degrees held soul 81 / vessel 90 / proof 31;
+  detached gate hardening, Update. Suites: modules 641 tests OK,
+  starter 305 tests OK (working tree includes untracked somatic
+  work not in this commit).
+
 ## 1.172.0
 - Credibility row-adapter shape integrity (docs/170):
   thought_from_row str()-manufactured phantom ids ("None",
