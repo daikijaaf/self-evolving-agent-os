@@ -42,6 +42,13 @@ def _canon(value):
                    if unicodedata.category(c) != "Cf")
     return text.strip().casefold()
 
+def _finite_total(values):
+    if not values:
+        return None
+    total = sum(values)
+    return total if math.isfinite(total) else None
+
+
 CONSTANTS = ("user", "Revenue", "transaction")  # P00 > P0 > P1
 PROOF = 0.31  # held; provisional unit cannot raise it
 PARENT_SUBHOLE_CAP = 3  # docs/107, constructed threshold
@@ -151,10 +158,11 @@ def ledger_summary(entries):
         **counts,
         "inventory_by_constant": by_constant,
         "detached_share": (counts["detached"] / total) if total else None,
-        # None = unmeasured, not zero (docs/91).
-        "owner_minutes_total": sum(owner_minutes) if owner_minutes else None,
-        "owner_minutes_saved_measured":
-            sum(saved_minutes) if saved_minutes else None,
+        # None = unmeasured, not zero (docs/91). docs/166: finite
+        # rows can still sum to inf (1e308 + 1e308 measured); an
+        # infinite total is not a measurement, so it is None.
+        "owner_minutes_total": _finite_total(owner_minutes),
+        "owner_minutes_saved_measured": _finite_total(saved_minutes),
         "unit_status": "constructed, owner confirmation pending",
         "proof": PROOF,
     }
@@ -185,11 +193,17 @@ def cycle_accounting(cycle):
         problems.append("inventory_units is not a non-negative count")
         units = 0
     hole = cycle.get("proof_hole")
-    if hole is not None and not (isinstance(hole, str) and hole.strip()):
+    # docs/166: blankness is visible blankness (_canon strips Cf).
+    # Measured before: hole/measurement/falsifier of only ZWSP/BOM
+    # accounted a cycle, and measurement=123 / falsifier=True were
+    # str()-coerced into named commitments. Invisible or non-string
+    # text names nothing (docs/96); stored text is never mutated.
+    if hole is not None and not (isinstance(hole, str)
+                                 and _canon(hole)):
         problems.append("proof_hole is not a named hole")
         hole = None
-    if hole and not (str(cycle.get("proof_measurement") or "").strip()
-                     and str(cycle.get("proof_falsifier") or "").strip()):
+    if hole and not (_canon(cycle.get("proof_measurement"))
+                     and _canon(cycle.get("proof_falsifier"))):
         # docs/96: naming is necessary, not closing. A hole claim
         # without how it is measured and what result would falsify
         # or stop the cycle is a same-family proxy loophole: any
@@ -204,8 +218,7 @@ def cycle_accounting(cycle):
     rejected_queue = [q.get("item") if isinstance(q, dict) else q
                       for q in queue
                       if not (isinstance(q, dict)
-                              and isinstance(q.get("why_owner"), str)
-                              and q["why_owner"].strip())]
+                              and _canon(q.get("why_owner")))]
     owner_minutes = cycle.get("owner_minutes")
     if owner_minutes is not None and (
             isinstance(owner_minutes, bool)
@@ -260,7 +273,10 @@ def classify_commit_subject(subject):
 
 
 def history_backtest(subjects):
-    if isinstance(subjects, (str, bytes)) or \
+    # docs/166: a dict iterated its keys as subjects (measured:
+    # {"proof measured": 1} counted a commit); like ledger_summary
+    # and cycle_governor history, a mapping is not a batch.
+    if isinstance(subjects, (str, bytes, dict)) or \
             not hasattr(subjects, "__iter__"):
         subjects = []
     subjects = list(subjects)
@@ -401,8 +417,9 @@ def closure_audit(proposed, outcome=None):
     outcome = outcome or {}
     result = outcome.get("measurement_result")
     triggered = outcome.get("falsifier_triggered")
-    if not (isinstance(result, str) and result.strip()) \
-            or not isinstance(triggered, bool):
+    # docs/166: a ZWSP-only result closed the audit before;
+    # invisible text reports no measurement (docs/97).
+    if not _canon(result) or not isinstance(triggered, bool):
         return {**base, "status": "unclosed_unmeasured",
                 "reasons": ["measurement result or falsifier flag "
                             "not reported"]}

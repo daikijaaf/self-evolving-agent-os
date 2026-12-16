@@ -329,3 +329,47 @@ class TestCanonicalIdentityIntegrity(unittest.TestCase):
                          "not_auditable")
         self.assertEqual(closure_audit(ok, outcome="done")["status"],
                          "unclosed_unmeasured")
+
+    def test_invisible_commitment_text_names_nothing(self):
+        # docs/166 measured shapes, all previously accounted/closed.
+        from modules.inventory import closure_audit, history_backtest
+        zw = "\u200b"
+        bad = {"constant": "user", "proof_hole": zw,
+               "proof_measurement": zw, "proof_falsifier": "\ufeff "}
+        self.assertEqual(cycle_accounting(bad)["status"], "detached")
+        ok = {"constant": "user", "proof_hole": "h",
+              "proof_measurement": "m", "proof_falsifier": "f"}
+        self.assertEqual(cycle_accounting(
+            {**ok, "proof_measurement": 123})["status"], "detached")
+        self.assertEqual(cycle_accounting(
+            {**ok, "proof_falsifier": True})["status"], "detached")
+        self.assertEqual(cycle_accounting(
+            {**ok, "queue_additions": [
+                {"item": "x", "why_owner": zw}]})["status"],
+            "detached")
+        self.assertEqual(closure_audit(
+            ok, {"measurement_result": zw,
+                 "falsifier_triggered": False})["status"],
+            "unclosed_unmeasured")
+        self.assertEqual(history_backtest(
+            {"proof measured": 1})["commits"], 0)
+        # Normal shapes unchanged, incl. visible text with ZWNJ.
+        self.assertEqual(cycle_accounting(ok)["status"], "accounted")
+        self.assertEqual(closure_audit(
+            ok, {"measurement_result": "r",
+                 "falsifier_triggered": False})["status"], "closed")
+        self.assertEqual(cycle_accounting(
+            {**ok, "proof_hole": "تست\u200cکننده"})["status"],
+            "accounted")
+
+    def test_minutes_total_overflow_is_unmeasured(self):
+        # docs/166: 1e308 + 1e308 summed to inf, claimed measured.
+        e = dict(GOOD, owner_minutes=1e308)
+        s = ledger_summary([e, dict(e, judgment_id="j2",
+                                    applied_situation="chat-c")])
+        self.assertIsNone(s["owner_minutes_total"])
+        s = ledger_summary([dict(GOOD, owner_minutes=60),
+                            dict(GOOD, judgment_id="j2",
+                                 applied_situation="chat-c",
+                                 owner_minutes=30)])
+        self.assertEqual(s["owner_minutes_total"], 90)

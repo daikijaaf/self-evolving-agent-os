@@ -86,3 +86,17 @@ a resource dial: calibrate bins=10**6 built 1,000,000 dicts in
 and record sparse output as the contract-changing residual.
 Shape errors in one API raise one error type; mixed
 ValueError/TypeError for the same bad input is itself a defect.
+
+## Visible-blank commitments (v1.168, docs/166)
+strip() does not remove format characters: a proof hole,
+measurement, falsifier, why_owner or measurement result made
+only of ZWSP/BOM accounted and closed a cycle in the inventory
+ledger itself. Blankness for commitment text is visible
+blankness: reuse the module canonicalizer (NFKC + Cf-strip) as
+a predicate only, never mutating stored text, and let its
+non-string "" refuse coerced values (123, True) in the same
+check. Visible text containing ZWNJ still counts. A mapping
+is not a batch: dict subjects iterated keys as commits where
+sibling APIs already refuse mappings. Finite rows can sum to
+inf (1e308 + 1e308); a non-finite total is unmeasured (None),
+counted-not-crashing per the module contract, never claimed.

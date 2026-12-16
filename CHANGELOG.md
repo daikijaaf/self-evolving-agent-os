@@ -1,3 +1,18 @@
+## 1.168.0
+- Inventory visible-commitment integrity (docs/166): proof hole,
+  measurement and falsifier of only ZWSP/BOM accounted a cycle
+  and a ZWSP-only result closed its audit; measurement=123 /
+  falsifier=True were str()-coerced into commitments, why_owner
+  ZWSP passed owner-time pricing, history_backtest iterated
+  dict keys as subjects, and 1e308+1e308 owner minutes totalled
+  inf. Commitment text now needs visible text (_canon predicate,
+  stored text unmutated, ZWNJ in visible text preserved),
+  mappings are not batches, non-finite totals are unmeasured.
+  Claude consulted 1 round; its spec failed execution
+  verification against existing contracts and was not executed
+  as written. Degrees held soul 81 / vessel 90 / proof 31;
+  detached gate hardening, Update.
+
 ## 1.167.0
 - User-model-store residual integrity (docs/165): the three
   docs/164 residuals close. why_patterns min_support 0/-1/True
