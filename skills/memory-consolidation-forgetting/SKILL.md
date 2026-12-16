@@ -88,3 +88,14 @@ details are prose (spacing collapsed, not removed), legacy rows
 are canonical-compared on both sides, invisible-only thought
 text and labels are refused, and empty outcome detail stays
 valid. Respelled replay is a retry, never new evidence.
+
+Credibility canonical identity (docs/168): registry keys, origin
+and item lookups, and label aggregation in the credibility engine
+use the one identity canon (NFKC, format characters stripped,
+strip, casefold); display ids are preserved, duplicate canonical
+registrations refuse, and invisible-only source/item/label
+identities are refused. Respelled votes for one label aggregate
+instead of reading contested, and a respelled origin resolves to
+its registered prior instead of the unknown prior. A reversibility
+dict without a score refuses rather than silently lowering the
+decision threshold; only explicit None means no adjustment.

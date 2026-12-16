@@ -41,6 +41,7 @@ before trusting any cutoff.
 from __future__ import annotations
 
 import math
+import unicodedata
 from dataclasses import dataclass, field
 
 __all__ = [
@@ -110,7 +111,16 @@ def _clamp(v, lo=0.0, hi=1.0):
 
 
 def _canon(v):
-    return v.strip().casefold() if isinstance(v, str) else ""
+    # Identity canon, one form across modules (docs/131, docs/168):
+    # NFKC + format-char strip + strip + casefold. Strip+casefold
+    # alone let fullwidth and ZWSP respellings split one origin,
+    # item or label into several identities.
+    if not isinstance(v, str):
+        return ""
+    text = unicodedata.normalize("NFKC", v)
+    text = "".join(c for c in text
+                   if unicodedata.category(c) != "Cf")
+    return text.strip().casefold()
 
 
 def _logit(p):
@@ -137,8 +147,9 @@ class Source:
     beta: float | None = None
 
     def __post_init__(self):
-        if not isinstance(self.id, str) or not self.id.strip():
-            raise ValueError("source needs a non-blank id")
+        if not _canon(self.id):
+            # ZWSP/BOM-only ids named nobody (docs/168).
+            raise ValueError("source needs a visible id")
         self.kind = _canon(self.kind) or "unknown"
         a, b = SOURCE_PRIORS.get(self.kind, SOURCE_PRIORS["unknown"])
         self.alpha = a if self.alpha is None \
@@ -261,8 +272,8 @@ class Item:
     importance: float = 0.5
 
     def __post_init__(self):
-        if not isinstance(self.id, str) or not self.id.strip():
-            raise ValueError("item needs a non-blank id")
+        if not _canon(self.id):
+            raise ValueError("item needs a visible id")
         self.kind = _canon(self.kind) or "data"
         if not 0.0 <= _finite(self.asserted_confidence,
                               "asserted_confidence") <= 1.0:
@@ -345,7 +356,16 @@ def forgetting_state(score: float) -> str:
 
 
 def _resolve_source(sources, source_id):
-    src = (sources or {}).get(source_id)
+    # Lookup is canonical (docs/168): a registered "Wire" (official)
+    # was missed by source_id="wire", silently demoting the origin
+    # to the unknown prior. Exact key first, then canonical match
+    # over registry keys (external dicts may carry raw keys).
+    sources = sources or {}
+    src = sources.get(source_id)
+    if src is None and _canon(source_id):
+        key = _canon(source_id)
+        src = sources.get(key) or next(
+            (v for k, v in sources.items() if _canon(k) == key), None)
     if src is not None:
         return src
     # Unregistered source: weak unknown prior, keyed by its own id so
@@ -485,19 +505,24 @@ class CredibilityEngine:
         self.items: dict[str, Item] = {}
 
     def add_source(self, source: Source) -> Source:
-        if source.id in self.sources:
+        # Registry keys are canonical (docs/168): "Wire" and "wire "
+        # are one origin, not two registrations. Display id on the
+        # Source object itself is preserved.
+        key = _canon(source.id)
+        if key in self.sources:
             raise ValueError(f"duplicate source id: {source.id}")
-        self.sources[source.id] = source
+        self.sources[key] = source
         return source
 
     def add_item(self, item: Item) -> Item:
-        if item.id in self.items:
+        key = _canon(item.id)
+        if key in self.items:
             raise ValueError(f"duplicate item id: {item.id}")
-        self.items[item.id] = item
+        self.items[key] = item
         return item
 
     def _item(self, item_id) -> Item:
-        return self.items[item_id]          # KeyError is honest
+        return self.items[_canon(item_id)]  # KeyError is honest
 
     def _event_item(self, item_id, now):
         item = self._item(item_id)
@@ -522,8 +547,8 @@ class CredibilityEngine:
         item = self._event_item(item_id, now)
         item.outcomes.append(Outcome(score, _finite(now, 'now'), weight))
         if update_source and not item.synthetic \
-                and item.source_id in self.sources:
-            self.sources[item.source_id].record_outcome(
+                and _canon(item.source_id) in self.sources:
+            self.sources[_canon(item.source_id)].record_outcome(
                 score, weight, at=now)
         return self.score(item_id, now=now)
 
@@ -534,8 +559,8 @@ class CredibilityEngine:
         item = self._event_item(item_id, now)
         item.corrections.append(Correction(severity, _finite(now, 'now'), note))
         if update_source and not item.synthetic \
-                and item.source_id in self.sources:
-            self.sources[item.source_id].record_correction(
+                and _canon(item.source_id) in self.sources:
+            self.sources[_canon(item.source_id)].record_correction(
                 severity, at=now)
         return self.score(item_id, now=now)
 
@@ -563,10 +588,10 @@ class CredibilityEngine:
         item = self._item(item_id)
         parents = None
         if item.derived_from:
-            if item_id in _seen:
+            if _canon(item_id) in _seen:
                 raise ValueError(f"derivation cycle at {item_id}")
             parents = [self.score(pid, now=now,
-                                  _seen=_seen + (item_id,))["score"]
+                                  _seen=_seen + (_canon(item_id),))["score"]
                        for pid in item.derived_from]
         return credibility(item, self.sources, now=now,
                            parent_scores=parents)
@@ -575,8 +600,8 @@ class CredibilityEngine:
         """Forgetting sweep: classify every item by decay band.
         Returns ids per band; deletes nothing, archives in place."""
         out = {"active": [], "dormant": [], "archival": [], "pointer": []}
-        for item_id in self.items:
-            out[self.score(item_id, now=now)["forgetting"]].append(item_id)
+        for item in self.items.values():
+            out[self.score(item.id, now=now)["forgetting"]].append(item.id)
         return {k: sorted(v) for k, v in out.items()}
 
     def pointer(self, item_id, now=0.0):
@@ -604,8 +629,12 @@ def _as_score(value, sources, items, now):
         return _clamp(value)
     if isinstance(value, Item):
         return credibility(value, sources, now=now)["score"]
-    if items is not None and value in items:
-        return credibility(items[value], sources, now=now)["score"]
+    if items is not None and _canon(value):
+        item = items.get(value) or items.get(_canon(value)) or next(
+            (v for k, v in items.items()
+             if _canon(k) == _canon(value)), None)
+        if item is not None:
+            return credibility(item, sources, now=now)["score"]
     raise ValueError(f"cannot resolve credibility of {value!r}")
 
 
@@ -665,8 +694,15 @@ def label_state(votes, sources=None, now=0.0):
     for v in votes:
         if _finite(v.get("at", now), "at") > now:
             continue  # a vote cast in the future has not been cast
+        # Labels are identities (docs/168): Yes / "yes " / YES from
+        # three independent sources split support three ways and
+        # read contested; invisible or non-text labels name no
+        # label a third party could identify.
+        label = _canon(v.get("label"))
+        if not label:
+            raise ValueError("vote needs a visible text label")
         src = _resolve_source(sources, v.get("source_id", ""))
-        item = Item(id=f"vote:{src.id}:{v['label']}", kind="label",
+        item = Item(id=f"vote:{src.id}:{label}", kind="label",
                     source_id=src.id,
                     asserted_confidence=_clamp(
                         v.get("asserted_confidence",
@@ -675,7 +711,7 @@ def label_state(votes, sources=None, now=0.0):
         cred = credibility(item, sources, now=now)["score"]
         key = src.independence_key
         if key not in best_by_group or cred > best_by_group[key][1]:
-            best_by_group[key] = (v["label"], cred)
+            best_by_group[key] = (label, cred)
     by_label = {}
     for label, cred in best_by_group.values():
         by_label.setdefault(label, []).append(cred)
@@ -770,8 +806,18 @@ def decision_threshold(stakes="normal", reversibility=None):
     its dict). Threshold policy lives here once, not per gate."""
     if stakes not in _STAKES_BASE:
         raise ValueError(f"stakes must be one of {sorted(_STAKES_BASE)}")
-    rev = reversibility.get("score", 0.0) \
-        if isinstance(reversibility, dict) else (reversibility or 0.0)
+    # A reversibility dict without "score" (or "" / False) silently
+    # defaulted to 0.0 and lowered the threshold, routing high
+    # stakes to proxy (docs/168). Missing measurement refuses;
+    # only an explicit None means no reversibility adjustment.
+    if isinstance(reversibility, dict):
+        if "score" not in reversibility:
+            raise ValueError("reversibility dict needs a score")
+        rev = reversibility["score"]
+    elif reversibility is None:
+        rev = 0.0
+    else:
+        rev = reversibility
     return round(min(0.97, _STAKES_BASE[stakes] + 0.15 * _clamp(rev)), 6)
 
 

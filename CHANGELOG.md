@@ -1,3 +1,20 @@
+## 1.170.0
+- Credibility canonical identity (docs/168): label_state split
+  Yes / "yes " / YES from three independent sources into contested
+  support, a registered "Wire" (official) was missed by
+  source_id="wire" (unknown prior 0.5, not 0.8), duplicate canonical
+  source/item ids both registered, ZWSP-only source/item/label
+  passed, and a reversibility dict without "score" lowered the
+  high-stakes threshold and routed proxy. Identity is now the
+  docs/131 canon at registry keys, lookups and label aggregation
+  (display ids preserved), invisible identities refuse, and
+  score-less reversibility refuses. Claude commanded in 2 rounds;
+  round-1 spec named nonexistent classes/paths and a third canon
+  form, round-2 falsifiers and scope rationale partly failed
+  execution verification; the verified subset was implemented.
+  Degrees held soul 81 / vessel 90 / proof 31; detached gate
+  hardening, Update.
+
 ## 1.169.0
 - Human-gold provenance/content binding (docs/167): export_rows
   stripped evidence_kind="proxy" / human_gold=False into clean

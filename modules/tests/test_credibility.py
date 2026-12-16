@@ -451,6 +451,53 @@ class AdapterTest(unittest.TestCase):
         for m in UNIFICATION_MAP:
             self.assertTrue(m["kept"])   # what simplification preserves
 
+    def test_canonical_identity_registry_label_gate(self):
+        # docs/168: Yes / "yes " / YES from three independent
+        # sources split support three ways and read contested;
+        # registered "Wire" (official) was missed by
+        # source_id="wire" (unknown prior 0.5, not 0.8); ZWSP-only
+        # source/item/label passed; a reversibility dict without
+        # "score" lowered the high-stakes threshold to 0.75 and
+        # routed proxy. Identity is the docs/131 canon (NFKC +
+        # format-char strip + strip + casefold) at registry keys,
+        # lookups and label aggregation; display ids preserved.
+        state = label_state([{"label": "Yes", "source_id": "a"},
+                             {"label": "yes ", "source_id": "b"},
+                             {"label": "YES", "source_id": "c"}])
+        self.assertEqual(state["label"], "yes")
+        self.assertEqual(state["state"], "settled")
+        self.assertEqual(list(state["support"]), ["yes"])
+        eng = CredibilityEngine()
+        eng.add_source(Source("Wire", kind="official"))
+        with self.assertRaises(ValueError):
+            eng.add_source(Source("wire ", kind="web"))
+        eng.add_item(Item("Fact", source_id="wire",
+                          asserted_confidence=0.8))
+        self.assertEqual(eng.score("fact")["source_trust"], 0.8)
+        self.assertEqual(eng.sweep()["active"], ["Fact"])
+        with self.assertRaises(ValueError):
+            eng.add_item(Item("fact "))
+        for bad in ("\u200b", "\ufeff"):
+            with self.assertRaises(ValueError):
+                Source(bad, kind="owner")
+            with self.assertRaises(ValueError):
+                Item(bad)
+            with self.assertRaises(ValueError):
+                label_state([{"label": bad, "source_id": "a"}])
+        with self.assertRaises(ValueError):
+            label_state([{"label": 1, "source_id": "a"}])
+        with self.assertRaises(ValueError):
+            decision_threshold("high", {})
+        with self.assertRaises(ValueError):
+            decision_threshold("high", "")
+        # Normal shapes unchanged.
+        self.assertEqual(decision_threshold("high", None), 0.75)
+        self.assertEqual(
+            decision_threshold("high", {"score": 0.8}), 0.87)
+        self.assertEqual(
+            label_state([{"label": "x", "source_id": "a"}])["label"],
+            "x")
+
 
 if __name__ == "__main__":
     unittest.main()
