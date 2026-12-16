@@ -207,6 +207,46 @@ class HumanGoldTest(unittest.TestCase):
         a = [{"id": 1, "gold": "action"}, {"id": "b", "gold": "none"}]
         self.assertEqual(agreement(a, list(a))["agreement"], 1.0)
 
+    def test_provenance_and_content_binding(self):
+        # docs/167: proxy-flagged rows were laundered into gold.
+        proxy = {"id": 1, "line": "x", "gold": "action",
+                 "evidence_kind": "proxy", "human_gold": False}
+        with self.assertRaises(ValueError):
+            export_rows([proxy])
+        with self.assertRaises(ValueError):  # respelled provenance
+            export_rows([dict(proxy, evidence_kind="pro\u200bxy",
+                              human_gold=True)])
+        with self.assertRaises(ValueError):  # human_gold not exactly True
+            export_rows([{"id": 1, "line": "x", "gold": "action",
+                          "human_gold": 1}])
+        with self.assertRaises(ValueError):  # direct score laundering
+            score([{"id": 1, "line": "x", "predicted": "action"}], [proxy])
+        with self.assertRaises(ValueError):  # direct agreement laundering
+            agreement([proxy], [{"id": 1, "line": "x", "gold": "action"}])
+        # Content binding where both sides carry a line.
+        with self.assertRaises(ValueError):
+            score([{"id": 1, "line": "pay invoice", "predicted": "action"}],
+                  [{"id": 1, "line": "different", "gold": "action"}])
+        with self.assertRaises(ValueError):
+            agreement([{"id": 1, "line": "a", "gold": "action"}],
+                      [{"id": 1, "line": "b", "gold": "action"}])
+        # Canonical respelling of the same line still binds.
+        s = score([{"id": 1, "line": "Pay  Invoice", "predicted": "action"}],
+                  [{"id": 1, "line": "pay\u200b invoice", "gold": "action"}])
+        self.assertEqual(s["precision"], 1.0)
+        # Visible line where line is required/present; ZWSP-only id.
+        for bad in (None, 123, "\u200b\ufeff"):
+            with self.assertRaises(ValueError):
+                blind_queue([{"id": 1, "line": bad}], set())
+            with self.assertRaises(ValueError):
+                export_rows([{"id": 1, "line": bad, "gold": "action"}])
+        with self.assertRaises(ValueError):
+            blind_queue([{"id": "\u200b", "line": "x"}], set())
+        # Clean and asserted-human shapes unchanged.
+        self.assertEqual(export_rows([{"id": 1, "line": "x",
+                                       "gold": "action"}]),
+                         [{"id": 1, "line": "x", "kind": "action"}])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -16,10 +16,60 @@ Privacy: run on your own machine; lines never leave it. Label a
 time-forward sample (newest first) so tuning cannot leak into gold.
 """
 from __future__ import annotations
-import json, sys
+import json, re, sys, unicodedata
 from collections import Counter
 
 KINDS = ("action", "decision", "question", "risk", "commitment", "watchlist", "none")
+
+
+def _canon_evidence(name):
+    # Evidence identity, same form as proxy_labels._canon (docs/163):
+    # NFKC, format/control characters are separators, non-alphanumeric
+    # runs are one separator. "Proxy", fullwidth and "pro<ZWSP>xy"
+    # must not respell around the provenance gate below.
+    if not isinstance(name, str):
+        return ""
+    s = unicodedata.normalize("NFKC", name)
+    s = "".join(" " if unicodedata.category(c) in ("Cf", "Cc") else c
+                for c in s)
+    return re.sub(r"[^a-zA-Z0-9]+", "_", s).strip("_").casefold()
+
+
+def _canonical_text(text):
+    # Content identity, same form as thought_ledger (docs/162): NFKC,
+    # format characters removed, whitespace collapsed, casefolded.
+    # Hyphens preserved; stored text is never mutated.
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(c for c in text if unicodedata.category(c) != "Cf")
+    return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+def _check_provenance(r, who):
+    # A row that declares itself non-human evidence is not gold,
+    # whatever its gold key says (docs/167): export used to strip
+    # evidence_kind="proxy" / human_gold=False into clean gold, and
+    # score/agreement accepted such rows at precision/agreement 1.0.
+    # Absent markers are the legacy clean shape and pass; asserted
+    # human_gold=True / evidence_kind="human_gold" is believed, not
+    # authenticated (undecided, docs/113).
+    if "evidence_kind" in r and _canon_evidence(r["evidence_kind"]) != "human_gold":
+        raise ValueError(f"{who}: evidence_kind {r['evidence_kind']!r} is not human gold")
+    if "human_gold" in r and r["human_gold"] is not True:
+        raise ValueError(f"{who}: human_gold {r['human_gold']!r} is not True")
+
+
+def _line_canon(r, who, required=False):
+    """Canonical line, or None for the established lineless shape.
+
+    Where a line is present it must be visible text: line=None,
+    123 and ZWSP/BOM-only lines minted gold for no content."""
+    if "line" not in r:
+        if required:
+            raise ValueError(f"{who}: id {r.get('id')!r} has no line")
+        return None
+    if not isinstance(r["line"], str) or not _canonical_text(r["line"]):
+        raise ValueError(f"{who}: id {r.get('id')!r} line has no visible text")
+    return _canonical_text(r["line"])
 
 
 def load_jsonl(path):
@@ -38,7 +88,7 @@ def _id_key(value, who):
     and unhashable/blank ids are data errors, not silent non-matches."""
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         raise ValueError(f"{who}: id {value!r} is not a str/int id")
-    if isinstance(value, str) and not value.strip():
+    if isinstance(value, str) and not _canonical_text(value):
         raise ValueError(f"{who}: blank id")
     return (type(value).__name__, value)
 
@@ -61,8 +111,7 @@ def blind_queue(queue, already_labeled_ids):
         if key in seen:
             raise ValueError(f"queue: duplicate id {r['id']!r}")
         seen.add(key)
-        if "line" not in r:
-            raise ValueError(f"queue: id {r['id']!r} has no line")
+        _line_canon(r, "queue", required=True)
         if key not in done:
             out.append({"id": r["id"], "line": r["line"]})
     return out
@@ -101,7 +150,8 @@ def _rater_map(rows, who):
             raise ValueError(f"{who}: duplicate id {r['id']!r}")
         if r.get("gold") not in KINDS:
             raise ValueError(f"{who}: gold {r.get('gold')!r} not in KINDS")
-        out[key] = (r["id"], r["gold"])
+        _check_provenance(r, who)
+        out[key] = (r["id"], r["gold"], _line_canon(r, who))
     return out
 
 
@@ -120,6 +170,13 @@ def agreement(a_rows, b_rows):
     shared = sorted(set(a) & set(b), key=repr)  # mixed str/int ids
     coverage = {"shared": len(shared), "a_only": len(a) - len(shared),
                 "b_only": len(b) - len(shared)}
+    for i in shared:
+        # Id alone does not bind content (docs/167): both raters
+        # carrying different lines for one id labelled different
+        # items, yet agreement read 1.0. Lineless rows (established
+        # shape) skip the check.
+        if a[i][2] is not None and b[i][2] is not None and a[i][2] != b[i][2]:
+            raise ValueError(f"agreement: content mismatch for id {a[i][0]!r}")
     if not shared:
         return coverage
     agree = sum(a[i][1] == b[i][1] for i in shared)
@@ -150,14 +207,17 @@ def score(queue_rows, gold_rows):
         p = r.get("predicted")
         if p is not None and p not in KINDS:
             raise ValueError(f"queue: predicted {p!r} not in KINDS")
-        pred[key] = p or "none"
+        pred[key] = (p or "none", _line_canon(r, "queue"))
     gold = _rater_map(gold_rows, "gold")
     missing = [v[0] for k, v in gold.items() if k not in pred]
     if missing:
         raise ValueError(f"gold ids not in queue: {missing!r}")
     tp = fp = fn = exact = 0
-    for key, (_id, g) in gold.items():
-        p = pred[key]
+    for key, (_id, g, gold_line) in gold.items():
+        p, queue_line = pred[key]
+        if (queue_line is not None and gold_line is not None
+                and queue_line != gold_line):
+            raise ValueError(f"score: content mismatch for id {_id!r}")
         exact += g == p
         if g != "none" and p == g:
             tp += 1
@@ -179,8 +239,7 @@ def export_rows(rows):
     _rater_map(rows, "export")
     out = []
     for r in rows:
-        if "line" not in r:
-            raise ValueError(f"export: id {r['id']!r} has no line")
+        _line_canon(r, "export", required=True)
         out.append({"id": r["id"], "line": r["line"], "kind": r["gold"]})
     return out
 

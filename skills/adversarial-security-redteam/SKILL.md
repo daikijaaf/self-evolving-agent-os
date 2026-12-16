@@ -100,3 +100,17 @@ is not a batch: dict subjects iterated keys as commits where
 sibling APIs already refuse mappings. Finite rows can sum to
 inf (1e308 + 1e308); a non-finite total is unmeasured (None),
 counted-not-crashing per the module contract, never claimed.
+
+## Human-gold provenance/content binding (v1.169, docs/167)
+Proxy-flagged rows must never become gold by passing through a
+gold entry point: export stripped evidence_kind="proxy" /
+human_gold=False into clean gold and score/agreement accepted
+such rows at 1.0, so provenance refusal (canonical evidence
+identity, human_gold exactly True) sits in the shared rater-map,
+not only in export. Id alone does not bind content: where both
+sides carry a line, canonical-compare and refuse mismatch;
+lineless gold stays legitimate. Lines that are None, non-text or
+format-only mint gold for nothing and refuse; ZWSP-only ids
+refuse, fullwidth ids stay distinct. Asserted human provenance
+is believed, not authenticated (undecided). Proof 31 held;
+Update, not Evolution.

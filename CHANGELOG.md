@@ -1,3 +1,18 @@
+## 1.169.0
+- Human-gold provenance/content binding (docs/167): export_rows
+  stripped evidence_kind="proxy" / human_gold=False into clean
+  gold, score/agreement accepted proxy-flagged gold at 1.0, and
+  id alone bound content (different lines both sides still read
+  precision/agreement 1.0); blind/export accepted None, non-text
+  and ZWSP-only lines, ZWSP-only ids passed. Gold entry points now
+  refuse non-human provenance (canonical identity, human_gold
+  exactly True), bind content canonically where both lines are
+  present (lineless shape unchanged), and require visible lines.
+  Claude commanded in 2 rounds; round-1 preserve-flags design
+  failed execution verification, round-2 refusal implemented
+  against the actual API. Degrees held soul 81 / vessel 90 /
+  proof 31; detached gate hardening, Update.
+
 ## 1.168.0
 - Inventory visible-commitment integrity (docs/166): proof hole,
   measurement and falsifier of only ZWSP/BOM accounted a cycle
