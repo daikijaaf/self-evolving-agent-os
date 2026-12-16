@@ -71,3 +71,18 @@ read path (state, effective, associations), because NaN age
 reads as zero decay. Self-reference checks compare canonical
 forms, and batch APIs accept any iterable of dicts while
 refusing str/bytes/single-dict masquerading as the batch.
+
+## Residual floors and resource caps (v1.167, docs/165)
+A recorded residual is a measured hole with a name: close it by
+probing the exact parameters left undecided, not by re-auditing
+the whole module. Pattern floors match pattern semantics:
+why_patterns min_support >= 2 like associations, because support
+1 is a trace, not a pattern, while a generator filtering existing
+signals may floor at 1. A limit of 0/-1/NaN is a silent no-op
+cycle disguised as success; floor limits at 1 and let not
+calling mean nothing. Any int that sizes an output structure is
+a resource dial: calibrate bins=10**6 built 1,000,000 dicts in
+3.13s for one pair, so cap it at measurement precision (1000)
+and record sparse output as the contract-changing residual.
+Shape errors in one API raise one error type; mixed
+ValueError/TypeError for the same bad input is itself a defect.

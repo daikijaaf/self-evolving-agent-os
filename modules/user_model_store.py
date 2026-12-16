@@ -27,6 +27,14 @@ limit like state validates window; whys refuses a bare string
 (per-character WHY tokens); self-merge/self-link compare canonical
 forms and link cycles refuse; ingest_batch refuses str/bytes/dict
 and non-dict rows with ValueError, tuple/generator rows still work.
+
+Integrity (v1.167, docs/165): the docs/164 residuals close. why_patterns
+min_support is a non-bool int >= 2 (0/-1/True returned a single-trace why
+as a "pattern", NaN silently returned []); generate_candidates limit is
+a non-bool int >= 1 (0/-1/NaN silently generated nothing, str/None
+crashed mid-cycle); calibrate bins is capped at 1000 (bins=10**6 built
+1,000,000 bin dicts, 3.13s for one pair) and pairs shape errors raise
+ValueError like the rest of the module, generator pairs still work.
 """
 from __future__ import annotations
 import json, math, os, random, sqlite3, time
@@ -215,6 +223,7 @@ class UserModelStore:
             proposing the next slot in that category.
         Returns proposals created (status=proposed, awaiting activation)."""
         min_support = _valid_count(min_support, "min_support", 1)
+        limit = _valid_count(limit, "limit", 1)
         created = []
         known = {r[0] for r in self.db.execute("SELECT name FROM registry")}
         for attr, users in self.db.execute(
@@ -436,6 +445,7 @@ class UserModelStore:
         return len(rows)
 
     def why_patterns(self, user, *, min_support=2):
+        min_support = _valid_count(min_support, "min_support", 2)
         counts = {}
         for (whys_json,) in self.db.execute(
                 "SELECT whys_json FROM traces WHERE user=?",
@@ -507,12 +517,25 @@ def calibrate(pairs, bins=10):
     Returns per-bin n / mean confidence / accuracy, ECE and Brier score.
     Empty bins report n=0 and accuracy None (unmeasured, not zero).
     """
-    if isinstance(bins, bool) or not isinstance(bins, int) or bins < 1:
-        raise ValueError("bins must be a positive int")
+    if isinstance(bins, bool) or not isinstance(bins, int) \
+            or not 1 <= bins <= 1000:
+        raise ValueError(f"bins must be an int in [1, 1000], got {bins!r}")
     buckets = [[] for _ in range(bins)]
     brier = 0.0
     n = 0
-    for conf, correct in pairs:
+    try:
+        iterator = iter(pairs)
+    except TypeError:
+        raise ValueError(
+            "pairs must be iterable of (confidence, correct) pairs"
+        ) from None
+    for pair in iterator:
+        try:
+            conf, correct = pair
+        except (TypeError, ValueError):
+            raise ValueError(
+                "pairs must be iterable of (confidence, correct) pairs"
+            ) from None
         c = _finite_unit(conf, "confidence")
         if not isinstance(correct, bool):
             raise ValueError("correct must be bool")

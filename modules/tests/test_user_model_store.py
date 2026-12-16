@@ -202,6 +202,38 @@ class TestStoreIntegrity(unittest.TestCase):
         self.assertEqual(s.ingest_batch((row,)), 1)          # tuple ok
         self.assertEqual(s.ingest_batch(iter([row])), 1)     # generator ok
 
+    def test_why_patterns_floor_is_recurrence(self):
+        s = ums.UserModelStore()
+        s.add_traces_batch([
+            {"user": "u1", "whys": ["speed", "cost"], "transaction": "t1"},
+            {"user": "u1", "whys": ["speed"], "transaction": "t2"}])
+        self.assertEqual(s.why_patterns("u1"),
+                         [{"why": "speed", "support": 2}])
+        for bad in (0, 1, -1, True, 1.5, 2.0, float("nan"), "2", None):
+            with self.assertRaises(ValueError):
+                s.why_patterns("u1", min_support=bad)
+
+    def test_generate_limit_validated(self):
+        s = ums.UserModelStore(); s.seed_registry()
+        s.ingest_batch([{"user": f"u{i}", "attribute": "new_signal",
+                         "value": "v", "confidence": 0.9}
+                        for i in range(5)])
+        for bad in (0, -1, True, 1.5, float("nan"), "5", None):
+            with self.assertRaises(ValueError):
+                s.generate_candidates(limit=bad)
+        self.assertEqual(len(s.generate_candidates(limit=1)), 1)
+
+    def test_calibrate_bins_bounded_and_pairs_shape(self):
+        self.assertEqual(ums.calibrate([(0.9, True)], bins=1000)["n"], 1)
+        for bad_bins in (0, -1, 1001, 10 ** 6, True, 2.0, "10"):
+            with self.assertRaises(ValueError):
+                ums.calibrate([(0.9, True)], bins=bad_bins)
+        for bad_pairs in (123, None, "ab", [None], [(0.9,)],
+                          [(0.9, True, 1)]):
+            with self.assertRaises(ValueError):
+                ums.calibrate(bad_pairs)
+        self.assertEqual(ums.calibrate(iter([(0.9, True)]))["n"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

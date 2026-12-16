@@ -1,3 +1,18 @@
+## 1.167.0
+- User-model-store residual integrity (docs/165): the three
+  docs/164 residuals close. why_patterns min_support 0/-1/True
+  returned a single-trace why as a "pattern" and NaN silently
+  returned [], now a non-bool int >= 2 like associations.
+  generate_candidates limit 0/-1/NaN silently generated nothing
+  and "5"/None crashed mid-cycle, now a non-bool int >= 1.
+  calibrate bins=10**6 built 1,000,000 bin dicts (3.13s, one
+  pair), now capped at 1000; pairs shape errors raise ValueError
+  uniformly, generator pairs preserved. Dict-as-pairs and sparse
+  bin output recorded residuals. Claude commanded in 3 rounds,
+  Muse probed/verified/implemented; round-1 spec assumed
+  3-tuple pairs and pytest, corrected by execution. Degrees
+  held soul 81 / vessel 90 / proof 31; Update.
+
 ## 1.166.0
 - User-model-store integrity (docs/164): owner row arriving as
   source="Owner" was stored uncanonicalized and system-overwritten
