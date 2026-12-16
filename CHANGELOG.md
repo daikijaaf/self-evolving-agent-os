@@ -1,3 +1,21 @@
+## 1.172.0
+- Credibility row-adapter shape integrity (docs/170):
+  thought_from_row str()-manufactured phantom ids ("None",
+  "True", "['a']") and defaulted a missing id to one shared
+  thought; label rows leaked TypeError/KeyError; psych float()
+  accepted ts "5"/True; memory str/float/bool coercions accepted
+  tier None/123, "5"/True times, pinned="false" as pinned, and
+  access_count -5/NaN as 0. All four adapters now refuse malformed
+  shapes with ValueError; SQLite int id still coerces to text and
+  normal shapes are unchanged. Claude commanded in 2 rounds;
+  round-1 int-preservation/pinned-coercion failed execution
+  verification, round-2 scope and rules adopted with invented
+  field details not executed; the verified subset was implemented.
+  Degrees held soul 81 / vessel 90 / proof 31; detached gate
+  hardening, Update. Suites: modules 640 tests OK, starter 305
+  tests OK (working tree includes untracked somatic work not in
+  this commit).
+
 ## 1.171.0
 - Credibility overflow and evidence-shape integrity (docs/169):
   Beta(1e308, 1e308) read trust 0.0 and contradictory

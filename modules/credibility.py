@@ -836,13 +836,34 @@ def label_state(votes, sources=None, now=0.0):
             "margin": margin, "independent_votes": len(best_by_group)}
 
 
+def _row_dict(row, name):
+    # Row adapters are a boundary: a non-dict row raised
+    # AttributeError/TypeError/KeyError deep in conversion, not the
+    # module's ValueError refusal (docs/170).
+    if not isinstance(row, dict):
+        raise ValueError(f"{name} row must be a dict, "
+                         f"got {type(row).__name__}")
+    return row
+
+
 def label_state_from_rows(rows, sources=None, now=0.0):
     """View over thought_ledger label rows {label, source, weight}.
     Stored weight is demoted to asserted confidence (capped at 1: the
     old 10x human weight cannot re-enter through the back door)."""
-    votes = [{"label": r["label"], "source_id": r["source"],
-              "asserted_confidence": _clamp(r.get("weight", 0.7))}
-             for r in rows]
+    if isinstance(rows, (str, bytes, dict)):
+        raise ValueError("label rows must be a sequence of dicts")
+    try:
+        rows = list(rows)
+    except TypeError:
+        raise ValueError(
+            "label rows must be a sequence of dicts") from None
+    votes = []
+    for r in rows:
+        _row_dict(r, "label")
+        if "label" not in r or "source" not in r:
+            raise ValueError("label row needs label and source")
+        votes.append({"label": r["label"], "source_id": r["source"],
+                      "asserted_confidence": _clamp(r.get("weight", 0.7))})
     return label_state(votes, sources=sources, now=now)
 
 
@@ -858,7 +879,19 @@ def _row_bool(v):
 def thought_from_row(row, created_at=0.0):
     """thought_ledger thought row -> Item. Stored weight is ignored:
     weight is derived, never read back as truth."""
-    return Item(id=str(row.get("id", "thought")), kind="thought",
+    _row_dict(row, "thought")
+    if "id" not in row:
+        # A defaulted id made every id-less row the same thought.
+        raise ValueError("thought row needs an id")
+    raw_id = row["id"]
+    if isinstance(raw_id, bool) or not isinstance(raw_id, (int, str)):
+        # str(None)/str(True)/str(["a"]) manufactured phantom ids
+        # ("None", "True", "['a']") no ledger row ever had; a
+        # SQLite int id is the one legitimate non-text shape and
+        # coerces to its text form, as before (docs/170).
+        raise ValueError("thought id must be int or visible text, "
+                         f"got {type(raw_id).__name__}")
+    return Item(id=str(raw_id), kind="thought",
                 source_id=row.get("source", "auto"),
                 asserted_confidence=_clamp(row.get("confidence", 0.7)),
                 created_at=_finite(row.get("created_at", created_at), "created_at"),
@@ -993,18 +1026,39 @@ def memory_view(memory_item, sources=None, now=0.0):
     """View over a long_horizon.MemoryItem (duck-typed). Credibility
     replaces confidence inside decay_score; importance and access stay
     in retention only, because value and popularity are not truth."""
-    tier = getattr(memory_item.tier, "value", memory_item.tier)
-    item = Item(id=memory_item.id, kind=str(tier),
-                source_id=memory_item.source or "unknown",
-                asserted_confidence=_clamp(memory_item.confidence),
-                created_at=float(memory_item.created_at),
-                last_validated_at=float(memory_item.last_accessed),
-                pinned=bool(memory_item.pinned),
-                superseded_by=memory_item.superseded_by or "",
-                importance=_clamp(memory_item.importance))
+    # Duck-typed boundary (docs/170): str(tier)/float(ts)/bool(pinned)
+    # coercions accepted tier=None/123 as an unknown kind, "5"/True
+    # timestamps, and pinned="false" as pinned; access_count -5/NaN
+    # silently read as 0 and "3" raised TypeError. Malformed shapes
+    # refuse with ValueError; the MemoryItem normal shape (Tier enum,
+    # float times, bool pinned, int access_count) is unchanged.
+    attrs = {}
+    for name in ("id", "tier", "source", "confidence", "created_at",
+                 "last_accessed", "pinned", "superseded_by",
+                 "importance", "access_count"):
+        if not hasattr(memory_item, name):
+            raise ValueError(f"memory item needs {name}")
+        attrs[name] = getattr(memory_item, name)
+    tier = getattr(attrs["tier"], "value", attrs["tier"])
+    if not _canon(tier):
+        raise ValueError("memory tier must be visible text")
+    if not isinstance(attrs["pinned"], bool):
+        raise ValueError("memory pinned must be bool")
+    access_count = attrs["access_count"]
+    if isinstance(access_count, bool) \
+            or not isinstance(access_count, int) or access_count < 0:
+        raise ValueError("memory access_count must be an int >= 0")
+    item = Item(id=attrs["id"], kind=tier,
+                source_id=attrs["source"] or "unknown",
+                asserted_confidence=_clamp(attrs["confidence"]),
+                created_at=_finite(attrs["created_at"], "created_at"),
+                last_validated_at=_finite(attrs["last_accessed"],
+                                           "last_accessed"),
+                pinned=attrs["pinned"],
+                superseded_by=attrs["superseded_by"] or "",
+                importance=_clamp(attrs["importance"]))
     rep = credibility(item, sources, now=now)
-    access_boost = 1.0 + 0.05 * math.log1p(
-        max(0, memory_item.access_count))
+    access_boost = 1.0 + 0.05 * math.log1p(access_count)
     retention = _clamp(item.importance * (0.3 + 0.7 * rep["score"])
                        * access_boost)
     return {"id": item.id, "credibility": rep["score"],
@@ -1018,11 +1072,14 @@ def psych_view(observation, sources=None, now=0.0):
     Replaces conf * 0.5**(age/24h) and the 0.2 stale cutoff with the
     signal kind's half-life and the shared bands; an expired signal is
     retained as history, reported 'stale', never silently deleted."""
+    _row_dict(observation, "psych")
     item = Item(id="signal", kind="signal",
                 source_id=observation.get("source", "observed"),
                 asserted_confidence=_clamp(
                     observation.get("confidence", 0.5)),
-                created_at=float(observation.get("ts", now)))
+                # float("5")/float(True) accepted unmeasured ts
+                # shapes every other timestamp refuses (docs/170).
+                created_at=_finite(observation.get("ts", now), "ts"))
     rep = credibility(item, sources, now=now)
     status = "measured" if rep["score"] >= 0.4 else "stale"
     return {"status": status, "credibility": rep["score"],

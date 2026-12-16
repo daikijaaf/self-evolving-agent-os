@@ -548,5 +548,61 @@ class AdapterTest(unittest.TestCase):
             Outcome(1), Outcome(0)]))["outcome_accuracy"], 0.5)
 
 
+    def test_row_adapter_shape_integrity(self):
+        # docs/170: str() manufactured phantom thought ids ("None",
+        # "True", "['a']"), a missing id defaulted every row to the
+        # same thought, label rows leaked TypeError/KeyError, psych
+        # float() accepted ts "5"/True, and memory str/float/bool
+        # coercions accepted tier None/123, "5"/True times and
+        # pinned="false" as pinned, with access_count -5/NaN read
+        # as 0. Malformed adapter shapes refuse with ValueError.
+        from types import SimpleNamespace
+        for bad in (None, True, 1.5, ["a"], {"a": 1}, "", "\u200b"):
+            with self.assertRaises(ValueError):
+                thought_from_row({"id": bad})
+        for bad_row in (None, [("id", "t")], "id", {"source": "auto"}):
+            with self.assertRaises(ValueError):
+                thought_from_row(bad_row)
+        for bad in ({"label": "yes", "source": "a"}, "yes", None,
+                    [None], [{"label": "yes"}], [{"source": "a"}]):
+            with self.assertRaises(ValueError):
+                label_state_from_rows(bad)
+        for bad in (None, {"ts": "5"}, {"ts": True}):
+            with self.assertRaises(ValueError):
+                psych_view(bad)
+        base = dict(id="m1", tier="episodic", source="owner",
+                    confidence=0.9, created_at=0, last_accessed=0,
+                    pinned=False, superseded_by="", importance=0.5,
+                    access_count=0)
+        for key, bad in (("tier", None), ("tier", 123),
+                         ("created_at", "5"), ("created_at", True),
+                         ("last_accessed", "5"), ("pinned", "false"),
+                         ("pinned", 1), ("access_count", -5),
+                         ("access_count", float("nan")),
+                         ("access_count", "3"),
+                         ("access_count", True)):
+            with self.assertRaises(ValueError):
+                memory_view(SimpleNamespace(**dict(base, **{key: bad})))
+        with self.assertRaises(ValueError):
+            memory_view(SimpleNamespace(id="m1"))
+        # Normal shapes unchanged: SQLite int id coerces to text,
+        # label rows, psych observation, MemoryItem duck type, and
+        # a pinned memory really does not decay.
+        self.assertEqual(thought_from_row({"id": 1}).id, "1")
+        self.assertEqual(thought_from_row({"id": "t1"}).id, "t1")
+        state = label_state_from_rows(
+            [{"label": "yes", "source": "owner", "weight": 10}])
+        self.assertEqual(state["label"], "yes")
+        self.assertEqual(psych_view({"source": "owner",
+                                     "confidence": 0.9, "ts": 0})
+                         ["status"], "measured")
+        fresh = memory_view(SimpleNamespace(**base), now=0)
+        self.assertEqual(fresh["id"], "m1")
+        pinned = memory_view(
+            SimpleNamespace(**dict(base, pinned=True)), now=720 * DAY)
+        stale = memory_view(SimpleNamespace(**base), now=720 * DAY)
+        self.assertGreater(pinned["credibility"], stale["credibility"])
+
+
 if __name__ == "__main__":
     unittest.main()

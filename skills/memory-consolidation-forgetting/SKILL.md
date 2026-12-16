@@ -111,3 +111,14 @@ at construction and again at credibility() consumption (lists
 are mutable), dict/str evidence refuses with ValueError, None
 normalizes to empty, and superseded_by / derived_from /
 corroboration source_id share the visible-identity canon.
+
+Credibility row-adapter shape integrity (docs/170): the credibility
+adapters over stored rows refuse malformed shapes with ValueError
+instead of coercing them. A thought row id is int (SQLite, coerced
+to text) or visible text; None/bool/float/list/dict ids and a
+missing id refuse rather than manufacturing phantom ids ("None",
+"True") or one shared default thought. Label rows are dicts with
+label and source; a psych observation ts is a finite non-bool
+number; a memory view needs a visible-text tier, finite times,
+exact-bool pinned (pinned="false" never pins) and an int
+access_count >= 0. Normal row shapes are unchanged.
